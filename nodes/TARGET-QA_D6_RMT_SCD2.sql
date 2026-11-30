@@ -2,7 +2,7 @@
 @nodeType("SQLDimension")
 @engine("ReplacingMergeTree")
 SELECT
-    generateUUIDv4()                            AS `D6_KEY`       @id("64a000") @isSurrogateKey @defaultValue("generateUUIDv4()"),
+    generateUUIDv4()                            AS `D6_KEY`       @id("64a000") @isSurrogateKey @defaultValue("generateUUIDv4()") @uniqueness,
     `s`.`cust_id`                               AS `cust_id`      @id("64a001") @isBusinessKey,
     toUInt32(intDiv(toUnixTimestamp(now()), 60)) AS `minute_marker` @id("64a002") @isChangeTracking,
     1                                           AS `SYSTEM_VERSION`      @id("64a090") @isSystemVersion,
