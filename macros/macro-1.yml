@@ -461,7 +461,7 @@ macroString: |-
     Also a non-failing "Warning: @final on a table": @final only changes a view's definition;
     a table's load follows @querySettings, else the readWithFinal runtime parameter.
     And a non-failing "Warning: @optimize on a view": a view has no parts to merge.
-    And a non-failing "Warning: join_use_nulls = 1 with not-Nullable columns" (view_join_nulls_warning()).
+    And a non-failing "Warning: unmatched join rows fail to read (not-Nullable columns)" (view_join_nulls_warning()).
     And a passing "Info: @optimize on a MergeTree": not needed for correct data there (the clean-up DELETE already
     removes replaced rows); the OPTIMIZE still runs, it only merges parts.
   ===========================================================================#}
@@ -1101,10 +1101,11 @@ macroString: |-
   {%- endmacro -%}
 
   {#===========================================================================
-    view_join_nulls_warning(): non-failing "Warning: join_use_nulls = 1 with not-Nullable columns" on a
-    view with a JOIN whose SELECT runs with join_use_nulls = 1 (@querySettings, else @joinUseNulls — see
-    effective_settings()). ClickHouse then makes every column from the joined side Nullable, and
-    reading a column the view declares not Nullable fails on every query, whatever the data. The stage
+    view_join_nulls_warning(): non-failing "Warning: unmatched join rows fail to read (not-Nullable columns)"
+    on a view with a JOIN whose SELECT runs with join_use_nulls = 1 (@querySettings, else @joinUseNulls — see
+    effective_settings()). ClickHouse then makes every column from the joined side Nullable; the view
+    converts its wrapped SELECT to the declared types, so a row without a match (NULL in a column the
+    view declares not Nullable) fails to read, while matched rows read normally (tested on 26.6). The stage
     lists the columns that are not Nullable but could be (Array, Map, Tuple, geo, JSON, ... cannot be
     Nullable and are not affected). Non-failing: a listed column can come from the other side of the
     join, which join_use_nulls does not change. System columns of a Dimension / Fact view are constants,
@@ -1129,10 +1130,10 @@ macroString: |-
                   {%- endif -%}
               {%- endfor -%}
               {%- if nsCols.names %}
-          {{ test_stage('Warning: join_use_nulls = 1 with not-Nullable columns', true) }}
+          {{ test_stage('Warning: unmatched join rows fail to read (not-Nullable columns)', true) }}
           -- The view {{ node.name }} has a JOIN and its SELECT runs with join_use_nulls = 1 ({{ nsJun.junFrom }}): ClickHouse makes every column taken from the joined side of a LEFT / RIGHT / FULL JOIN Nullable.
           -- These columns are not Nullable in the view: {{ nsCols.names | join(', ') }}.
-          -- Reading one of them that comes from the joined side fails on every query, even when every row has a match: "Query from view ... returned Nullable column having not Nullable type".
+          -- A row without a match has NULL in a joined column, and reading it fails: "Cannot convert NULL value to non-Nullable type". Rows with a match read normally, so the view can work for a while and fail when an unmatched row appears.
           -- A column from the other side of the join (or used in the ON clause) is not affected and can be ignored here.
           -- Fix: CAST each joined column to Nullable(<type>) in the SELECT, e.g. CAST(`r`.`region_name` AS Nullable(String)), or remove @joinUseNulls.
           SELECT 1
