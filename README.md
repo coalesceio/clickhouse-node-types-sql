@@ -1208,7 +1208,7 @@ Put query settings in [`@querySettings`](#querysettings) (one node) or the [`que
 * On a table, `final` from `@querySettings` also decides how the node reads its own ReplacingMergeTree target (change detection, the zero key record, the column tests), as `readWithFinal` does.
 * With `readWithFinal` / `joinUseNulls` set, a `final` / `join_use_nulls` in the `querySettings` runtime parameter is not used; the same stage says so when its value differs.
 
-**The node's SQL is wrapped as written.** The package never reads or changes the node's SQL — its CTEs, its subqueries or a `SETTINGS` clause at the end of its `SELECT`. A Work load, a plain-insert Fact load and a view put it inside a wrapper, and the package's `SETTINGS` go on the wrapper:
+**Your SQL is never changed: Coalesce applies its settings on top of it.** The package never reads, splits or edits the node's SQL — its CTEs, its subqueries, or any `SETTINGS` clause you write in it (at the end of the `SELECT`, in a CTE or in a subquery). A Work load, a plain-insert Fact load and a view put your SQL inside a wrapper, and the Coalesce settings (`@querySettings` and the runtime parameters) go on the wrapper:
 
 ```sql
 INSERT INTO WRK_ORDERS (...)
@@ -1222,7 +1222,12 @@ SETTINGS max_threads = 8, final = 1, join_use_nulls = 1       -- @querySettings 
 
 A Dimension or Fact with a merge strategy already has this shape: the node's SQL is the `SOURCE_ROWS` CTE of the load, which ends with the package's `SETTINGS`.
 
-**A `SETTINGS` clause in the node's own SQL** — at the end of its `SELECT`, in a CTE or in a subquery — applies only inside it, and wins there for the settings it names; everything else runs with the package's settings. For example, with `readWithFinal: true`, a CTE ending with `SETTINGS final = 0` reads its tables without `FINAL`, and the rest of the query reads with it. The package does not see these settings: there is no warning, and they are not applied to the column tests. To set `final`, `join_use_nulls` or any other setting for the whole node, use `@querySettings`.
+**A `SETTINGS` clause in your own SQL** — at the end of the `SELECT`, in a CTE or in a subquery — applies only inside it, and wins there for the settings it names; everything else runs with the Coalesce settings. For example, with `readWithFinal: true`, a CTE ending with `SETTINGS final = 0` reads its tables without `FINAL`, and the rest of the query reads with it. The package does not see these settings: there is no warning, and they are not applied to the column tests, the zero key record or the node's reads of its own target.
+
+To have one value for the whole node:
+
+* **Recommended:** set it only in Coalesce — `@querySettings` for this node, or the runtime parameters (`readWithFinal`, `joinUseNulls`, `querySettings`) for every node — and leave it out of your SQL.
+* If a setting is also written in your SQL, give it the same value as the Coalesce setting, so both parts of the query read the same way.
 
 **A view keeps its own settings.** The `SETTINGS` stored in a view (its `@querySettings`, `final = 1` from `@final`, `join_use_nulls = 1` from `@joinUseNulls` or `join_use_nulls = 0` on a view with a `JOIN`) win over the settings of the query that reads it. For example, `SELECT * FROM my_view SETTINGS max_threads = 3` still runs the view's `SELECT` with the view's `max_threads`. To change a view's settings, change the node and deploy it, which recreates the view.
 
