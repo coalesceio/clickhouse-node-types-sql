@@ -36,6 +36,8 @@ Coalesce permits you to copy and modify this script for the purposes of using wi
     {%- endif %}
 
 	{# == Insert data from sources into Work table  == #}
+    {# The node's SQL is wrapped as written (its CTEs, subqueries and own SETTINGS act inside it only);
+       the package's query settings go on the wrapper — see source_final_setting(). #}
     {{ stage('Load ' + materializationType + ' - Insert') }}
     INSERT INTO {{ ref_no_link(node.location.name, node.name) }}
     (
@@ -44,6 +46,7 @@ Coalesce permits you to copy and modify this script for the purposes of using wi
             {%- if not loop.last -%},{%- endif %}
         {%- endfor %}
     )
+    SELECT * FROM (
     {{ sources[0].cteString }}
     SELECT {{ sources[0].selectModifier | default('', true) }}
     {%- for col in sources[0].columns %}
@@ -51,7 +54,8 @@ Coalesce permits you to copy and modify this script for the purposes of using wi
         {%- if not loop.last -%}, {%- endif %}
     {%- endfor %}
     {{ sources[0].join }}
-    {{- source_final_setting(sources) }}
+    )
+    {{- source_final_setting() }}
 
     {#== Post-SQL ==#}
     {{ run_pre_post_sql('Post') }}

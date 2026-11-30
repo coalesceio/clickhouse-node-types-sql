@@ -152,8 +152,8 @@ metadata:
                 • Query settings (every load / view query): ClickHouse settings for the queries this node runs — the load INSERT, the Dimension / Fact change detection and clean-up, the view definition. Each argument is one setting, written as name = value.
                   Ex. querySettings("max_memory_usage = 20000000000", "max_threads = 8")
                   Ex. querySettings("max_bytes_before_external_group_by = 10000000000", "max_bytes_before_external_sort = 10000000000", "max_block_size = 65536")
-                • Merged per setting with the querySettings runtime parameter: a setting named here overrides the same one there, the others still apply (tables only — views take their settings from the node only). A SETTINGS clause at the end of the node's SQL overrides both.
-                • final and join_use_nulls are ignored here (warning stage): use readWithFinal / final and joinUseNulls / joinUseNulls (view annotation).
+                • Merged per setting with the runtime parameters: a setting named here overrides the same one there, the others still apply (tables only — views take their settings from the node only). The node's SQL is wrapped as written: a SETTINGS clause at its end acts inside it only.
+                • final and join_use_nulls too: here they override readWithFinal / joinUseNulls (tables) or final / joinUseNulls (views), with a warning stage when the values differ.
                 • To change a value: edit it here, deploy (metadata update for a table, recreate for a view), then run. Changing a setting in the querySettings runtime parameter does not affect this node if it is named here.
               isRequired: false
               parameters:
