@@ -1108,7 +1108,7 @@ Example (Environment → Parameters):
 
 * `true` / `false` are not case-sensitive (`TRUE`, `False`). Any other value — `yes`, `on`, `2`, a typo — is rejected, so FINAL is never turned off by mistake.
 * Loads read the value on every run.
-* The node's own `SETTINGS` clause — see [Where Query Settings Go](#where-query-settings-go).
+* A node's `@querySettings("final = 0")` (or `"final = 1"`) overrides it for that node, with a **Warning: final / join_use_nulls differ from the runtime parameters** stage — see [Where Query Settings Go](#where-query-settings-go).
 * The **Note: Query with FINAL** deploy stage says which value is in effect (runtime parameter, or not set).
 * See [Reading an Upstream ReplacingMergeTree](#reading-an-upstream-replacingmergetree-readwithfinal) for how the package `engine` and `readWithFinal` combine.
 
@@ -1143,7 +1143,7 @@ LEFT JOIN regions r ON r.region_id = c.region_id
 
 * Applies to every load. Not views: a view with a `JOIN` sets `join_use_nulls = 1` with [`@joinUseNulls`](#joinusenulls), else `join_use_nulls = 0`. With `readWithFinal`, both are added together: `SETTINGS final = 1, join_use_nulls = 1`.
 * Change detection, SCD Type 2 versioning and the clean-up work the same with either value — only the columns your SQL takes from a join are affected.
-* A node can still set its own value in its SQL (`SETTINGS join_use_nulls = 0`); it takes priority for that node — see [Where Query Settings Go](#where-query-settings-go).
+* A node can set its own value with `@querySettings("join_use_nulls = 0")`; it takes priority for that node, with a warning stage when it differs — see [Where Query Settings Go](#where-query-settings-go).
 * With `false`, keep `join_use_nulls` the same on the ClickHouse users of every environment, so they all load the same data.
 * **What the table stores for a joined column.** Coalesce infers a column's nullability from its upstream column: a column taken from the right side of a `LEFT JOIN` is created not null when its upstream column is not null — as ClickHouse's default `join_use_nulls = 0` returns it — and `Nullable` when its upstream column is `Nullable`. A `NULL` can only be stored in a `Nullable` column: in a not-null column ClickHouse stores the column's `DEFAULT` instead (its [`@defaultValue`](#defaultvalue), else the type's default `''`, `0`, nil UUID), without an error. For a row without a match:
 
@@ -1179,46 +1179,55 @@ Settings are merged **per setting name**: each one is taken from the highest lev
 
 | Priority | Level | Example |
 |---|---|---|
-| 1 | `SETTINGS` at the end of the node's SQL | `… SETTINGS max_threads = 2` |
-| 2 | The node's `@querySettings` | `@querySettings("max_threads = 7", "max_block_size = 4096")` |
-| 3 | The `querySettings` runtime parameter (tables only) | `["max_threads = 4", "max_memory_usage = 10000000000"]` |
+| 1 | The node's `@querySettings` | `@querySettings("max_threads = 7", "max_block_size = 4096")` |
+| 2 | The `querySettings` runtime parameter (tables only) | `["max_threads = 4", "max_memory_usage = 10000000000"]` |
 
-With all three above, the load ends with `SETTINGS max_threads = 2, max_block_size = 4096, max_memory_usage = 10000000000`: `max_threads` from the SQL, `max_block_size` from the node, `max_memory_usage` from the environment. A view gets only levels 1 and 2.
+With both above, the load ends with `SETTINGS max_threads = 7, max_block_size = 4096, max_memory_usage = 10000000000`: `max_threads` and `max_block_size` from the node, `max_memory_usage` from the environment. A view gets only level 1.
 
 * **Changing values:**
   * A setting taken from the runtime parameter (tables only): the load picks up the new value on its next run, with no deploy.
-  * A setting the node names (`@querySettings` or the node SQL's own `SETTINGS`): changing that setting in the runtime parameter does **not** change it for this node, on the next run or any later one. Edit the node, deploy it (a metadata update for a table, a recreate for a view), then run.
-* `final` and `join_use_nulls` are ignored here, with a warning stage. Use `readWithFinal` and `joinUseNulls`.
+  * A setting the node names in `@querySettings`: changing that setting in the runtime parameter does **not** change it for this node, on the next run or any later one. Edit the node, deploy it (a metadata update for a table, a recreate for a view), then run.
+* `final` and `join_use_nulls` here are used only when `readWithFinal` / `joinUseNulls` are not set. When those are set, they decide, and a warning stage says when the value here differs.
 * Applies to the same queries as [`@querySettings`](#querysettings).
 
 #### Where Query Settings Go
 
-Put query settings in [`@querySettings`](#querysettings) (one node) or the [`querySettings`](#runtime-parameters) runtime parameter (every table). Use `readWithFinal` / `@final` for FINAL and `joinUseNulls` for `join_use_nulls`. The package then writes each setting once, in one `SETTINGS` clause, in this priority: the node SQL's own `SETTINGS`, then `@querySettings`, then the `querySettings` runtime parameter. A lower-priority value for a setting that is already set is left out, not repeated: ClickHouse does not resolve a repeated setting the same way in a table load and in a view (an `INSERT … SELECT` keeps the first value; a view may keep the first or the last), so the package never relies on the order.
+Put query settings in [`@querySettings`](#querysettings) (one node) or the [`querySettings`](#runtime-parameters) runtime parameter (every table). The package writes each setting once, in one `SETTINGS` clause, taken from the highest level that names it. A lower-priority value for a setting that is already set is left out, not repeated: ClickHouse does not resolve a repeated setting the same way in a table load and in a view (an `INSERT … SELECT` keeps the first value; a view may keep the first or the last), so the package never relies on the order.
 
+| Setting | Table (every run) | View (fixed when created) |
+|---|---|---|
+| `final` | `@querySettings`, else `readWithFinal`, else the `querySettings` runtime parameter | `@querySettings`, else [`@final`](#final) |
+| `join_use_nulls` | `@querySettings`, else `joinUseNulls`, else the `querySettings` runtime parameter | `@querySettings`, else [`@joinUseNulls`](#joinusenulls), else `0` when the view has a `JOIN` |
+| Any other query setting | `@querySettings`, else the `querySettings` runtime parameter | `@querySettings` |
 
+**Overriding `final` / `join_use_nulls` for one node.** `@querySettings("final = 0")` or `@querySettings("join_use_nulls = 0")` wins over the runtime parameter (a table) or the annotation (a view). When the two values differ, a non-failing stage says so at deploy and on every run:
 
-| Setting | Decided by |
-|---|---|
-| `final` | Table: `readWithFinal`. View: `@final` |
-| `join_use_nulls` | Table: `joinUseNulls`. View: `@joinUseNulls` |
-| Any other query setting | Per setting: the node SQL's own `SETTINGS`, else `@querySettings`, else (tables only) the `querySettings` runtime parameter |
+* Table: **Warning: final / join_use_nulls differ from the runtime parameters**, e.g. *@querySettings sets final = 0, the readWithFinal runtime parameter sets final = 1: @querySettings is used, so this node reads ReplacingMergeTree tables (its sources, its own target, its column tests) without FINAL and can read the copies a load replaced.*
+* View: **Warning: final / join_use_nulls differ from @final / @joinUseNulls**.
+* Same value, or nothing set at the level below (e.g. `readWithFinal` not set): no stage.
+* On a table, `final` from `@querySettings` also decides how the node reads its own ReplacingMergeTree target (change detection, the zero key record, the column tests), as `readWithFinal` does.
+* With `readWithFinal` / `joinUseNulls` set, a `final` / `join_use_nulls` in the `querySettings` runtime parameter is not used; the same stage says so when its value differs.
 
-**A `SETTINGS` clause in the node's SQL** (e.g. `… SETTINGS max_threads = 4`) is the highest level. The package adds its settings to that clause and skips any setting the clause already sets, so the node's own value is the one used:
-
-| Node | Resulting SQL |
-|---|---|
-| Work, plain-insert Fact, views | `… SETTINGS max_threads = 4, final = 1, join_use_nulls = 1` |
-| Dimension, Fact with a merge strategy | The node's clause stays with its own `SELECT`; the load ends with its own `SETTINGS …` |
-
-**`SETTINGS` inside a CTE or subquery** applies to that CTE or subquery only. The rest of the query, including the other CTEs, runs with the load's settings. For example, with `@querySettings("max_threads = 8")` and `readWithFinal: true`:
+**Your SQL is never changed: Coalesce applies its settings on top of it.** The package never reads, splits or edits the node's SQL — its CTEs, its subqueries, or any `SETTINGS` clause you write in it (at the end of the `SELECT`, in a CTE or in a subquery). A Work load, a plain-insert Fact load and a view put your SQL inside a wrapper, and the Coalesce settings (`@querySettings` and the runtime parameters) go on the wrapper:
 
 ```sql
-WITH a AS (SELECT ... SETTINGS max_threads = 2, final = 0),  -- runs with max_threads = 2, final = 0
-     b AS (SELECT ...)                                       -- runs with max_threads = 8, final = 1
-SELECT ... FROM a JOIN b ...                                 -- runs with max_threads = 8, final = 1
+INSERT INTO WRK_ORDERS (...)
+SELECT * FROM (
+    WITH a AS (SELECT ... SETTINGS max_threads = 2)          -- the node's SQL, as written
+    SELECT ... FROM a JOIN b ...
+    SETTINGS max_block_size = 1000
+)
+SETTINGS max_threads = 8, final = 1, join_use_nulls = 1       -- @querySettings + runtime parameters
 ```
 
-The package only reads the `SETTINGS` at the very end of the node's SQL, so an inner one gives no warning and is never changed.
+A Dimension or Fact with a merge strategy already has this shape: the node's SQL is the `SOURCE_ROWS` CTE of the load, which ends with the package's `SETTINGS`.
+
+**A `SETTINGS` clause in your own SQL** — at the end of the `SELECT`, in a CTE or in a subquery — applies only inside it, and wins there for the settings it names; everything else runs with the Coalesce settings. For example, with `readWithFinal: true`, a CTE ending with `SETTINGS final = 0` reads its tables without `FINAL`, and the rest of the query reads with it. The package does not see these settings: there is no warning, and they are not applied to the column tests, the zero key record or the node's reads of its own target.
+
+To have one value for the whole node:
+
+* **Recommended:** set it only in Coalesce — `@querySettings` for this node, or the runtime parameters (`readWithFinal`, `joinUseNulls`, `querySettings`) for every node — and leave it out of your SQL.
+* If a setting is also written in your SQL, give it the same value as the Coalesce setting, so both parts of the query read the same way.
 
 **A view keeps its own settings.** The `SETTINGS` stored in a view (its `@querySettings`, `final = 1` from `@final`, `join_use_nulls = 1` from `@joinUseNulls` or `join_use_nulls = 0` on a view with a `JOIN`) win over the settings of the query that reads it. For example, `SELECT * FROM my_view SETTINGS max_threads = 3` still runs the view's `SELECT` with the view's `max_threads`. To change a view's settings, change the node and deploy it, which recreates the view.
 
@@ -1228,8 +1237,8 @@ A view is created at deploy, not at run time, so it takes every setting from its
 
 | Setting | Table load (every run) | View (fixed when created) |
 |---|---|---|
-| `final` | `readWithFinal` runtime parameter | [`@final`](#final) |
-| `join_use_nulls` | `joinUseNulls` runtime parameter | [`@joinUseNulls`](#joinusenulls): `1`; without it `0` when the view has a `JOIN` |
+| `final` | `@querySettings`, else the `readWithFinal` runtime parameter | `@querySettings`, else [`@final`](#final) |
+| `join_use_nulls` | `@querySettings`, else the `joinUseNulls` runtime parameter | `@querySettings`, else [`@joinUseNulls`](#joinusenulls): `1`; without either `0` when the view has a `JOIN` |
 | Other query settings | [`@querySettings`](#querysettings), else the `querySettings` runtime parameter | [`@querySettings`](#querysettings) |
 
 When a runtime parameter is set that a view does not follow, the view's deploy shows a passing **Info: Runtime parameters not used by views** stage, e.g.:
@@ -1440,7 +1449,7 @@ A plain-insert Fact stays MergeTree whatever the package `engine` (see [`@engine
 * **Why always:** the engine of what a node reads is not in its metadata — an upstream node's `@engine` is not passed, and a source table can be anything. ClickHouse applies `final = 1` only to the tables that support `FINAL`, so a ReplacingMergeTree upstream (from the package `engine`, its own `@engine`, or an external source table) is read with one row per key, and a MergeTree — whose load already deleted its replaced copies — is read as usual. It covers the node's own target too: a MergeTree target ignores it, a ReplacingMergeTree target is read with `FINAL`.
 * **Where:** the load `INSERT ... SELECT` of every Work, Dimension and Fact and the **Check Last Modified Column - NULL Values** test, on every run. A view gets it in its definition only with [`@final`](#final).
 * **Cost:** `FINAL` merges the replaced copies at read time, so loads reading a large ReplacingMergeTree take longer. If background merges keep up, or the ClickHouse user already has `final = 1`, use `false`.
-* **Always added** when `readWithFinal` is `true`. When the node's SQL ends with its own `SETTINGS` clause, see [Where Query Settings Go](#where-query-settings-go); if that clause already sets `final`, the node's own value wins, so `SETTINGS final = 0` opts a node out.
+* **Always added** when `readWithFinal` is `true`, unless the node's `@querySettings` sets `final`: `@querySettings("final = 0")` opts a node out, with a warning stage — see [Where Query Settings Go](#where-query-settings-go).
 * With `readWithFinal` = `false`, a single node can still read an upstream with `FINAL` in its SQL: ``FROM {{ ref('TARGET', 'DIM_CUSTOMER') }} FINAL``.
 
 **Independent of `readWithFinal`:**
@@ -1653,9 +1662,9 @@ A few names (e.g. `max_partitions_to_read`, `parts_to_throw_insert`, `async_inse
 ```
 
 * **Where they apply:** the load `INSERT` (Work, Dimension and Fact, including the change detection), the **Clean Up Previous Data** step, the view definition, and the **column tests** (`@not_null`, `@uniqueness`, …). Not applied to node-level `@tests`, `@preSQL` / `@postSQL`, or Preview.
-* **Column tests** read the whole target table (e.g. `@uniqueness` is a `GROUP BY` over every row), so they get the same memory and spill-to-disk settings as the load: `@querySettings`, then the `querySettings` runtime parameter for every setting the node does not name (a view: `@querySettings` only). On a ReplacingMergeTree they also get `final = 1` when `readWithFinal` is `true`, so replaced copies are not counted. A `SETTINGS` clause at the end of the node's SQL is **not** applied to them: it belongs to that `SELECT`, so it sets the load only. Put a setting in `@querySettings` when the column tests need it too.
-* **Merged with the environment's, per setting:** a setting named in `@querySettings` overrides the same setting in the [`querySettings`](#runtime-parameters) runtime parameter; every other runtime setting still applies to the table (so an environment-wide memory limit stays in force). Views use only `@querySettings`. A `SETTINGS` clause at the end of the node's SQL overrides both.
-* **`final` and `join_use_nulls` are ignored here**, with a **Warning: final / join_use_nulls in querySettings** stage. They change the data, not only how it is computed, so they have their own parameters: [`readWithFinal`](#runtime-parameters) / [`@final`](#final) and [`joinUseNulls`](#runtime-parameters) / [`@joinUseNulls`](#joinusenulls).
+* **Column tests** read the whole target table (e.g. `@uniqueness` is a `GROUP BY` over every row), so they get the same memory and spill-to-disk settings as the load: `@querySettings`, then the `querySettings` runtime parameter for every setting the node does not name (a view: `@querySettings` only). On a ReplacingMergeTree they also get `final = 1` when the node reads with `final = 1` (`@querySettings`, else `readWithFinal`), so replaced copies are not counted. A `SETTINGS` clause in the node's SQL is **not** applied to them: it acts inside that SQL only. Put a setting in `@querySettings` when the column tests need it too.
+* **Merged with the environment's, per setting:** a setting named in `@querySettings` overrides the same setting in the [`querySettings`](#runtime-parameters) runtime parameter; every other runtime setting still applies to the table (so an environment-wide memory limit stays in force). Views use only `@querySettings`. A `SETTINGS` clause in the node's SQL acts inside that SQL only — see [Where Query Settings Go](#where-query-settings-go).
+* **`final` and `join_use_nulls`** are taken from here too, before [`readWithFinal`](#runtime-parameters) / [`joinUseNulls`](#runtime-parameters) (a table) or [`@final`](#final) / [`@joinUseNulls`](#joinusenulls) (a view). They change the data, not only how it is computed, so a non-failing warning stage says when the value differs — see [Where Query Settings Go](#where-query-settings-go).
 * **Changing it:** edit `@querySettings`, deploy, then run. A table's next load uses the new values after the deploy (a metadata update); a view is recreated with them. Changing a setting in the `querySettings` runtime parameter has no effect on a node whose `@querySettings` names it.
 * Not the same as [`@settings`](#settings), which are table settings stored with the table. Only query settings (the names in `system.settings`) belong here, and only table settings (`system.merge_tree_settings`) in `@settings` — see [`@settings`](#settings) for what happens when they are mixed.
 * **`transform_null_in`:** Clean Up Previous Data (MergeTree Dimension / Fact) runs with `transform_null_in = 1` by default, so rows with a `NULL` business key are cleaned up too. A `transform_null_in` in `@querySettings` / `querySettings` is respected there as well. With `0` and a nullable business key column, a non-failing **Warning: transform_null_in = 0 in querySettings** stage explains that older copies of rows with a `NULL` key are not removed. Mark the business key `@notNull` to avoid it.
@@ -1667,7 +1676,7 @@ SETTINGS max_memory_usage = 20000000000, max_bytes_before_external_group_by = 10
          max_threads = 8, max_block_size = 65536, final = 1, join_use_nulls = 1
 ```
 
-(`final = 1` and `join_use_nulls = 1` only when `readWithFinal` / `joinUseNulls` are `true`.)
+(`final = 1` and `join_use_nulls = 1` only when `readWithFinal` / `joinUseNulls` are `true` and `@querySettings` does not set them.)
 
 **Common query settings:**
 
@@ -1682,7 +1691,7 @@ SETTINGS max_memory_usage = 20000000000, max_bytes_before_external_group_by = 10
 | `max_execution_time` | Maximum seconds a query may run before it is stopped. | Stop a runaway load. |
 | `join_algorithm` | How joins are run: `hash`, `parallel_hash`, `grace_hash`, `partial_merge`, `auto`, ... | `grace_hash` / `partial_merge` let joins larger than memory complete. |
 | `transform_null_in` | With `1`, `NULL` matches `NULL` in `IN`. | Used by Clean Up Previous Data (default `1`) — see above. |
-| `final`, `join_use_nulls` | — | Not here: ignored with a warning. Use `readWithFinal` / `@final` and `joinUseNulls` / `@joinUseNulls`. |
+| `final`, `join_use_nulls` | Read ReplacingMergeTree tables with `FINAL`; `NULL` for an unmatched join column. | Override `readWithFinal` / `joinUseNulls` (a view: `@final` / `@joinUseNulls`) for this node, with a warning stage when they differ. |
 
 ##### `@engine`
 
@@ -1737,8 +1746,8 @@ The view's `SELECT` ends with `SETTINGS final = 1`, so any ReplacingMergeTree it
 
 * A view never follows `readWithFinal` — see [Views Use Node Settings Only](#views-use-node-settings-only).
 * Adding or removing `@final` on redeploy recreates the view (**Create View**).
-* When the view's SQL already ends with its own `SETTINGS` clause, `final = 1` is appended to it (`SETTINGS max_threads = 4, final = 1`). If that clause already sets `final`, the node's own value is kept and `final = 1` is not added, so `SETTINGS final = 0` opts a node out.
-* **On a table** `@final` does nothing: a non-failing **Warning: @final on a table** stage is shown at deploy and on every run, and the load follows `readWithFinal`.
+* `@querySettings("final = 0")` wins over `@final`, with a **Warning: final / join_use_nulls differ from @final / @joinUseNulls** stage. `@querySettings("final = 1")` without `@final` does the same as `@final`.
+* **On a table** `@final` does nothing: a non-failing **Warning: @final on a table** stage is shown at deploy and on every run, and the load follows `@querySettings`, else `readWithFinal`.
 
 **Example:**
 
@@ -1763,7 +1772,7 @@ The view's `SELECT` ends with `SETTINGS join_use_nulls = 1`, fixed when the view
 * **Why a view with a `JOIN` always sets `join_use_nulls`:** a view keeps the column types it was created with, but runs its `SELECT` with the settings of the query that reads it. Without its own value, a reader with `join_use_nulls = 1` — a downstream Work, Dimension or Fact load with the `joinUseNulls` runtime parameter `true`, or a ClickHouse user with that setting — makes the joined columns `Nullable`, and ClickHouse rejects the read: *Query from view … returned Nullable column having not Nullable type*. With the setting written into the view, every reader gets the same result.
 * A `JOIN` anywhere in the node's SQL counts, in a CTE or subquery too (the view's `SETTINGS` applies to the whole query). A `JOIN` in a comment or a string, a column named like `JOIN_ID`, and `ARRAY JOIN` do not.
 * The view's stored setting wins over the reader's: `SELECT … FROM view SETTINGS join_use_nulls = 0` still returns `NULL`.
-* **The joined columns must be `Nullable` in the view.** With `join_use_nulls = 1` ClickHouse makes every column from the joined side of a `LEFT` / `RIGHT` / `FULL JOIN` `Nullable`, whatever the data. Coalesce types such a column not null when its upstream column is not null, and reading it from the view then fails on every query, even when every row has a match. `CAST` each joined column to `Nullable(<type>)`:
+* **The joined columns must be `Nullable` in the view.** With `join_use_nulls = 1` ClickHouse makes every column from the joined side of a `LEFT` / `RIGHT` / `FULL JOIN` `Nullable`, whatever the data. Coalesce types such a column not null when its upstream column is not null. Rows with a match then read normally, but a row without a match has `NULL` there and reading it fails (*Cannot convert NULL value to non-Nullable type*) — so the view can work for a while and fail when an unmatched row appears. `CAST` each joined column to `Nullable(<type>)`:
 
   ```sql
   @materializationType("view")
@@ -1775,10 +1784,10 @@ The view's `SELECT` ends with `SETTINGS join_use_nulls = 1`, fixed when the view
   LEFT JOIN {{ ref('TARGET', 'REGION') }} `r` ON `r`.`region_id` = `c`.`region_id`
   ```
 
-  A non-failing **Warning: join_use_nulls = 1 with not-Nullable columns** stage, at deploy and on every run, lists the view's columns that are not `Nullable` but could be (`Array`, `Map`, `Tuple`, geo types and `JSON` cannot be `Nullable` and are not affected). A listed column from the other side of the join, used in the `ON` clause, or an aggregate such as `count()` never becomes `NULL` and can be ignored: the warning then stays on every run, and does not mean the view is broken.
+  A non-failing **Warning: unmatched join rows fail to read (not-Nullable columns)** stage, at deploy and on every run, lists the view's columns that are not `Nullable` but could be (`Array`, `Map`, `Tuple`, geo types and `JSON` cannot be `Nullable` and are not affected). A listed column from the other side of the join, used in the `ON` clause, or an aggregate such as `count()` never becomes `NULL` and can be ignored: the warning then stays on every run, and does not mean the view is broken.
 * Adding or removing `@joinUseNulls` on redeploy recreates the view (**Create View**).
-* If the view's SQL ends with its own `SETTINGS` that sets `join_use_nulls`, that value is kept (the warning above follows it).
-* **On a table** `@joinUseNulls` does nothing: a non-failing **Warning: @joinUseNulls on a table** stage is shown at deploy and on every run, and the load follows the `joinUseNulls` runtime parameter.
+* `@querySettings("join_use_nulls = 0")` wins over `@joinUseNulls`, with a **Warning: final / join_use_nulls differ from @final / @joinUseNulls** stage. `@querySettings("join_use_nulls = 1")` without `@joinUseNulls` does the same as `@joinUseNulls`, and the warning above follows it. A `join_use_nulls` in a `SETTINGS` clause of the view's own SQL acts inside that SQL only, and the warning above does not see it.
+* **On a table** `@joinUseNulls` does nothing: a non-failing **Warning: @joinUseNulls on a table** stage is shown at deploy and on every run, and the load follows `@querySettings`, else the `joinUseNulls` runtime parameter.
 
 **Example:**
 
