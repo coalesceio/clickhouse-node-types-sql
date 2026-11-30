@@ -3,7 +3,7 @@
 @materializationType("view")
 @joinUseNulls
 SELECT
-    `c`.`cust_id`                               AS `cust_id`    @notNull,
+    `c`.`cust_id`                               AS `cust_id` @description("Recreated with the query settings wrapper")    @notNull,
     `c`.`cust_name`                             AS `cust_name`,
     `r`.`region_id`                             AS `region_id`,
     CAST(`r`.`region_name` AS Nullable(String)) AS `region_name`,

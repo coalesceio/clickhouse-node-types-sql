@@ -2,7 +2,7 @@
 @nodeType("SQLWork")
 @materializationType("view")
 SELECT
-    `c`.`cust_id`       AS `cust_id`,
+    `c`.`cust_id`       AS `cust_id` @description("Recreated with the query settings wrapper"),
     `c`.`segment`       AS `segment`,
     `c`.`balance`       AS `balance`
 FROM {{ ref('TARGET', 'QA_W_SRC_CUST') }} `c`

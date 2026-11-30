@@ -4,7 +4,7 @@
 @final
 @description("P7 sales view: fact with current customer and region")
 SELECT
-    `f`.`order_id`        AS `order_id`,
+    `f`.`order_id`        AS `order_id` @description("Recreated with the query settings wrapper"),
     `f`.`line_no`         AS `line_no`,
     `d`.`cust_id`         AS `cust_id`,
     `d`.`cust_name`       AS `cust_name`,

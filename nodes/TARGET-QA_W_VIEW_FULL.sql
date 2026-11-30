@@ -10,7 +10,7 @@
 @preSQL("SELECT 1")
 @tests("SELECT 1 FROM {{ this }} WHERE `cust_id` = 0")
 SELECT
-    `c`.`cust_id`       AS `cust_id`        @description("cust id col") @not_null,
+    `c`.`cust_id`       AS `cust_id`        @description("Recreated with the query settings wrapper") @not_null,
     `r`.`region_name`   AS `region_name`    @description("region name col"),
     CAST(`r`.`region_name` AS Nullable(String)) AS `region_name_null`
 FROM {{ ref('TARGET', 'QA_W_SRC_CUST') }} `c`

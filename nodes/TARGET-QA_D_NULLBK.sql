@@ -3,7 +3,7 @@
 @materializationType("view")
 @tests("SELECT `alt_key` FROM {{ ref('TARGET', 'QA_W_SRC_DIM') }} GROUP BY `alt_key` HAVING count() > 1 OR `alt_key` IS NULL", true, "Before")
 SELECT
-    `s`.`alt_key`     AS `alt_key`     @id("b3d001") @isBusinessKey,
+    `s`.`alt_key`     AS `alt_key` @description("Recreated with the query settings wrapper")     @id("b3d001") @isBusinessKey,
     `s`.`cust_id`     AS `cust_id`     @id("b3d002"),
     `s`.`city`        AS `city`        @id("b3d003"),
     

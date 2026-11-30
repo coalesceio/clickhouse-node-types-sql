@@ -2,6 +2,6 @@
 @nodeType("SQLWork")
 @materializationType("view")
 SELECT
-    `u`.`cust_id`       AS `cust_id`,
+    `u`.`cust_id`       AS `cust_id` @description("Recreated with the query settings wrapper"),
     `u`.`segment`       AS `segment`
 FROM {{ ref('TARGET', 'QA_W_ORD_UP_ADDCOL') }} `u`

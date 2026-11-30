@@ -7,6 +7,6 @@ WITH `j` AS (
     LEFT JOIN {{ ref('TARGET', 'QA_W_SRC_REGION') }} `r` ON `r`.`region_id` = `c`.`region_id`
 )
 SELECT
-    `cust_id`       AS `cust_id`,
+    `cust_id`       AS `cust_id` @description("Recreated with the query settings wrapper"),
     `region_name`   AS `region_name`
 FROM `j`

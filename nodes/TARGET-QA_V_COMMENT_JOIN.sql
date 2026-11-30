@@ -3,7 +3,7 @@
 @materializationType("view")
 -- LEFT JOIN in a node comment
 SELECT
-    `c`.`cust_id`                                       AS `cust_id`,
+    `c`.`cust_id`                                       AS `cust_id` @description("Recreated with the query settings wrapper"),
     `c`.`cust_id`                                       AS `JOIN_ID`,
     'left join text'                                    AS `note`
 FROM {{ ref('TARGET', 'QA_W_SRC_CUST') }} `c`

@@ -3,6 +3,6 @@
 @materializationType("view")
 @tests("SELECT 1 FROM {{ this }} WHERE `cust_id` = 0")
 SELECT
-    `c`.`cust_id`       AS `cust_id`        @not_null,
+    `c`.`cust_id`       AS `cust_id` @description("Recreated with the query settings wrapper")        @not_null,
     `c`.`segment`       AS `segment`
 FROM {{ ref('TARGET', 'QA_W_SRC_CUST') }} `c`

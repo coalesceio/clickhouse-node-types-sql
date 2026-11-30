@@ -3,6 +3,6 @@
 @materializationType("view")
 @description("view desc after")
 SELECT
-    `c`.`cust_id`       AS `cust_id`        @description("col desc before"),
+    `c`.`cust_id`       AS `cust_id`        @description("Recreated with the query settings wrapper"),
     `c`.`segment`       AS `segment`
 FROM {{ ref('TARGET', 'QA_W_SRC_CUST') }} `c`

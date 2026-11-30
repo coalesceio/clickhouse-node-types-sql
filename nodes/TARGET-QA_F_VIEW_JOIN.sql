@@ -2,7 +2,7 @@
 @nodeType("SQLFact")
 @materializationType("view")
 SELECT
-    `c`.`cust_id`           AS `cust_id`            @id("f77001") @isBusinessKey,
+    `c`.`cust_id`           AS `cust_id` @description("Recreated with the query settings wrapper")            @id("f77001") @isBusinessKey,
     `r`.`region_name`       AS `region_name`        @id("f77002"),
     now64(6)                AS `SYSTEM_CREATE_DATE` @id("f77003") @isSystemCreateDate
 FROM {{ ref('TARGET', 'QA_W_SRC_CUST') }} `c`

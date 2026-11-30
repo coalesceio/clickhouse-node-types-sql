@@ -3,7 +3,7 @@
 @materializationType("view")
 @mergeStrategy("lastModified")
 SELECT
-    `f`.`order_id`    AS `order_id`    @id("c3e001") @isBusinessKey,
+    `f`.`order_id`    AS `order_id` @description("Recreated with the query settings wrapper")    @id("c3e001") @isBusinessKey,
     `f`.`line_no`     AS `line_no`     @id("c3e002") @isBusinessKey,
     `f`.`cust_id`     AS `cust_id`     @id("c3e003"),
     `f`.`qty`         AS `qty`         @id("c3e004"),
