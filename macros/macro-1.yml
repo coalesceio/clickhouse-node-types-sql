@@ -29,8 +29,8 @@ macroString: |-
   {%- endif -%}
 
   {#- joinUseNulls in effect: the runtime parameter, written as the query setting join_use_nulls on the
-      node's own SQL (see source_final_setting()), so an unmatched LEFT JOIN column has the same value
-      whatever the ClickHouse user's settings:
+      node's load (see effective_settings(): a node's @querySettings overrides it), so an unmatched LEFT
+      JOIN column has the same value whatever the ClickHouse user's settings:
         true / 1   -> join_use_nulls = 1: an unmatched column is NULL
         false / 0  -> nothing is added (as readWithFinal = false): the ClickHouse server / profile / user /
                       session setting applies (ClickHouse default 0: the type's default, '' / 0 / nil UUID)
@@ -46,8 +46,8 @@ macroString: |-
   {%- endif -%}
 
   {#- querySettings runtime parameter: ClickHouse query settings ("name = value") for the queries of every
-      node WITHOUT its own @querySettings (see query_settings()). A list, one setting per item, or one
-      string with the settings separated by commas:
+      table, per setting the node's @querySettings does not name (see effective_settings()). A list, one
+      setting per item, or one string with the settings separated by commas:
         "querySettings": ["max_memory_usage = 10000000000", "max_threads = 4"]
         "querySettings": "max_memory_usage = 10000000000, max_threads = 4" #}
   {%- set nsRuntimeQuerySettings = namespace(items=[]) -%}
@@ -459,7 +459,7 @@ macroString: |-
     validate_materialization_type(allowedTypes): failing "Unsupported Materialization Type"
     check when the normalized type is not table or view. Call first in create and run.
     Also a non-failing "Warning: @final on a table": @final only changes a view's definition;
-    a table's load follows the readWithFinal runtime parameter.
+    a table's load follows @querySettings, else the readWithFinal runtime parameter.
     And a non-failing "Warning: @optimize on a view": a view has no parts to merge.
     And a non-failing "Warning: join_use_nulls = 1 with not-Nullable columns" (view_join_nulls_warning()).
     And a passing "Info: @optimize on a MergeTree": not needed for correct data there (the clean-up DELETE already
@@ -473,16 +473,16 @@ macroString: |-
       {%- endif %}
       {%- if nsNodeVariables.desiredMatType == 'table' and config is defined and config.final is defined %}
           {{ test_stage('Warning: @final on a table', true) }}
-          -- @final applies to views only (the view's SELECT ends with SETTINGS final = 1). On the table {{ node.name }} it does nothing.
-          -- The table's load reads ReplacingMergeTree sources and its own target with FINAL when the readWithFinal runtime parameter is true.
-          -- Fix: remove @final, or set @materializationType("view").
+          -- @final applies to views only (the view's SELECT runs with SETTINGS final = 1). On the table {{ node.name }} it does nothing.
+          -- The table's load reads ReplacingMergeTree sources and its own target with FINAL when the readWithFinal runtime parameter is true, or when @querySettings has final = 1.
+          -- Fix: remove @final (add @querySettings("final = 1") to read with FINAL whatever readWithFinal is), or set @materializationType("view").
           SELECT 1
       {%- endif %}
       {%- if nsNodeVariables.desiredMatType == 'table' and config is defined and config.joinUseNulls is defined %}
           {{ test_stage('Warning: @joinUseNulls on a table', true) }}
-          -- @joinUseNulls applies to views only (the view's SELECT ends with SETTINGS join_use_nulls = 1). On the table {{ node.name }} it does nothing.
-          -- The table's load uses the joinUseNulls runtime parameter on every run.
-          -- Fix: remove @joinUseNulls, or set @materializationType("view").
+          -- @joinUseNulls applies to views only (the view's SELECT runs with SETTINGS join_use_nulls = 1). On the table {{ node.name }} it does nothing.
+          -- The table's load uses @querySettings, else the joinUseNulls runtime parameter.
+          -- Fix: remove @joinUseNulls (add @querySettings("join_use_nulls = 1") to override joinUseNulls for this table), or set @materializationType("view").
           SELECT 1
       {%- endif %}
       {%- if nsReadWithFinal.invalid %}
@@ -519,45 +519,36 @@ macroString: |-
   {%- endmacro -%}
 
   {#===========================================================================
-    validate_query_settings(): non-failing warnings about query settings (see query_settings()):
-      - "Warning: final / join_use_nulls in querySettings": they are left out of the SETTINGS clause;
-        readWithFinal / @final and joinUseNulls decide them, so the data does not depend on where a
-        setting was written.
+    validate_query_settings(): non-failing warnings about query settings (see effective_settings()):
+      - "Warning: final / join_use_nulls differ from the runtime parameters" (table) /
+        "Warning: final / join_use_nulls differ from @final / @joinUseNulls" (view): @querySettings sets
+        final or join_use_nulls to another value than the level below it, so this node reads different
+        data from nodes that follow it. Same value, or nothing set below: no stage.
   ===========================================================================#}
   {%- macro validate_query_settings() -%}
-      {%- set nsQs = namespace(items=[], ignored=[], origin='') -%}
-      {{- query_settings(config if config is defined else none, nsQs, nsNodeVariables.desiredMatType != 'view') -}}
-      {%- if nsQs.ignored %}
-          {#- Name where the ignored settings were written, not where the node's other query settings come from:
-              a setting named in @querySettings is taken from there, any other from the runtime parameter. #}
-          {%- set nsNodeQsNames = namespace(items=[], names=[]) -%}
-          {%- if config is defined and config and config.querySettings is defined -%}
-              {{- collect_key_terms(config.querySettings, nsNodeQsNames) -}}
-          {%- endif -%}
-          {%- for qs in nsNodeQsNames.items -%}
-              {%- set nsNodeQsNames.names = nsNodeQsNames.names + [qs.split('=')[0] | trim | lower] -%}
-          {%- endfor -%}
-          {%- set nsIgn = namespace(node=false, runtime=false) -%}
-          {%- for qs in nsQs.ignored -%}
-              {%- if (qs.split('=')[0] | trim | lower) in nsNodeQsNames.names -%}
-                  {%- set nsIgn.node = true -%}
-              {%- else -%}
-                  {%- set nsIgn.runtime = true -%}
-              {%- endif -%}
-          {%- endfor -%}
-          {%- set ignoredOrigin = '@querySettings and the querySettings runtime parameter' if (nsIgn.node and nsIgn.runtime)
-                                  else ('@querySettings' if nsIgn.node else 'querySettings runtime parameter') %}
-          {{ test_stage('Warning: final / join_use_nulls in querySettings', true) }}
-          -- {{ node.name }}: {{ nsQs.ignored | join(', ') }} in the {{ ignoredOrigin }} is ignored. These settings change the data, so they have their own parameters:
-          --   final           -> the readWithFinal runtime parameter (all nodes), or @final on a view
-          --   join_use_nulls  -> the joinUseNulls runtime parameter (all nodes), or @joinUseNulls on a view
-          -- Fix: remove them from the {{ ignoredOrigin }} and set the dedicated parameter instead.
+      {%- set isView = nsNodeVariables.desiredMatType == 'view' -%}
+      {%- set nsQs = namespace(items=[], other=[], final='', finalFrom='', jun='', junFrom='', diffs=[], origin='') -%}
+      {{- effective_settings(nsQs, isView=isView) -}}
+      {%- if nsQs.diffs %}
+          {%- if isView %}
+          {{ test_stage('Warning: final / join_use_nulls differ from @final / @joinUseNulls', true) }}
+          {%- else %}
+          {{ test_stage('Warning: final / join_use_nulls differ from the runtime parameters', true) }}
+          {%- endif %}
+          {%- for line in nsQs.diffs %}
+          -- {{ node.name }}: {{ line }}
+          {%- endfor %}
+          {%- if isView %}
+          -- Fix: remove the setting from @querySettings to use @final / @joinUseNulls, or remove the annotation.
+          {%- else %}
+          -- Fix: remove the setting from @querySettings to follow the runtime parameter, or keep it to override it for this node.
+          {%- endif %}
           SELECT 1
       {%- endif %}
       {#- transform_null_in = 0: Clean Up Previous Data (MergeTree Dimension / Fact) uses it as given,
           so rows with a NULL business key keep their older copies #}
       {%- set nsTniWarn = namespace(zero=false) -%}
-      {%- for item in nsQs.items if (item.split('=')[0] | trim | lower) == 'transform_null_in' -%}
+      {%- for item in nsQs.other if (item.split('=')[0] | trim | lower) == 'transform_null_in' -%}
           {%- set nsTniWarn.zero = (item.split('=')[1:] | join('=') | trim | trim('"') | trim("'") | lower) in ['0', 'false'] -%}
       {%- endfor -%}
       {%- if nsTniWarn.zero and nsNodeVariables.desiredMatType == 'table' and not nsNodeVariables.desiredEngineReplacing and columns is defined -%}
@@ -790,31 +781,32 @@ macroString: |-
 
   {#===========================================================================
     target_final_setting(): 'SETTINGS final = 1' for a statement that reads the node's own target —
-    only when the target is a ReplacingMergeTree and readWithFinal is true. With the
-    parameter false (or not set) nothing is added: FINAL is then expected from the ClickHouse
-    user / session settings (final = 1), so a missing setting shows up in the data.
+    only when the target is a ReplacingMergeTree and the node reads with final = 1 (final_on():
+    @querySettings, else readWithFinal / the querySettings runtime parameter). Otherwise nothing is
+    added: FINAL is then expected from the ClickHouse user / session settings (final = 1), so a
+    missing setting shows up in the data.
   ===========================================================================#}
   {%- macro target_final_setting() -%}
-      {%- if nsNodeVariables.desiredEngineReplacing and nsReadWithFinal.value %}
+      {%- if nsNodeVariables.desiredEngineReplacing and final_on() == 'true' %}
       SETTINGS final = 1
       {%- endif -%}
   {%- endmacro -%}
 
   {#===========================================================================
     final_warning_lines(query): comment lines put at the top of a @tests / @preSQL / @postSQL stage
-    when the target is a ReplacingMergeTree, readWithFinal is true, and the statement SELECTs
-    from this table (written as {{ this }} or by the table name) without FINAL or final = 1. That SQL
-    runs as written — the parameter does not reach it — so until a background merge it also reads
+    when the target is a ReplacingMergeTree, the node reads with final = 1 (final_on()), and the statement
+    SELECTs from this table (written as {{ this }} or by the table name) without FINAL or final = 1. That
+    SQL runs as written — the setting does not reach it — so until a background merge it also reads
     the copies the load replaced. Only SELECTs are flagged: DELETE / ALTER / TRUNCATE act on every
     copy. Text inside '...' literals is ignored.
   ===========================================================================#}
   {%- macro final_warning_lines(query) -%}
-      {%- if nsNodeVariables.desiredEngineReplacing and nsReadWithFinal.value -%}
+      {%- if nsNodeVariables.desiredEngineReplacing and final_on() == 'true' -%}
           {%- set code = ((query | string).split("'"))[::2] | join(' ') | lower -%}
           {%- set flat = code | replace(' ', '') | replace('\n', '') -%}
           {%- set readsTarget = '{{this}}' in flat or (node.name | lower) in code -%}
           {%- if readsTarget and 'select' in code and 'final' not in code %}
-      -- Warning: {{ node.name }} is a ReplacingMergeTree and readWithFinal = true, but this statement reads it without FINAL.
+      -- Warning: {{ node.name }} is a ReplacingMergeTree and its loads read with final = 1, but this statement reads it without FINAL.
       -- Until ClickHouse merges the table in the background, the values shown may not be consistent (they can include the copies the load replaced).
       -- Fix: add FINAL after the table (FROM <table> FINAL), or SETTINGS final = 1 at the end of the statement.
           {%- endif -%}
@@ -822,101 +814,189 @@ macroString: |-
   {%- endmacro -%}
 
   {#===========================================================================
-    query_settings(cfg, ns, useRuntime): the query settings ("name = value") a node's queries run with, in ns.items,
-    merged per setting name (case-insensitive):
-      1. the node's own @querySettings;
-      2. the querySettings runtime parameter (nsRuntimeQuerySettings at the top) for every setting the node
-         does not name — unless useRuntime is false (a view: it takes its settings from the node only).
-    A SETTINGS clause at the end of the node's SQL ranks above both (source_final_setting() skips the
-    names it sets), so each setting is written once, from the highest level that names it.
-    ns.origin names where the settings came from ('@querySettings', 'querySettings runtime parameter',
-    both, or '').
-    final and join_use_nulls are left out (into ns.ignored): they change the data, so readWithFinal /
-    @final and joinUseNulls / @joinUseNulls decide them (see validate_query_settings()).
-    cfg = the node's config (a view passes the state it renders, so a changed @querySettings recreates it).
+    setting_value(qs): the value of a "name = value" setting, quotes trimmed and lower case, with
+    true / false written as 1 / 0 so values compare the same however they are written.
   ===========================================================================#}
-  {%- macro query_settings(cfg, ns, useRuntime=true) -%}
-      {%- set nsNodeQs = namespace(items=[], names=[], fromRuntime=false) -%}
-      {%- if cfg is defined and cfg and cfg.querySettings is defined -%}
-          {{- collect_key_terms(cfg.querySettings, nsNodeQs) -}}
-      {%- endif -%}
-      {%- for qs in nsNodeQs.items -%}
-          {%- set nsNodeQs.names = nsNodeQs.names + [qs.split('=')[0] | trim | lower] -%}
-      {%- endfor -%}
-      {%- set nsMerged = namespace(items=nsNodeQs.items) -%}
-      {%- if useRuntime -%}
-          {%- for qs in nsRuntimeQuerySettings.items if (qs.split('=')[0] | trim | lower) not in nsNodeQs.names -%}
-              {%- set nsMerged.items = nsMerged.items + [qs] -%}
-              {%- set nsNodeQs.fromRuntime = true -%}
-          {%- endfor -%}
-      {%- endif -%}
-      {%- set ns.origin = ('@querySettings and the querySettings runtime parameter' if nsNodeQs.fromRuntime else '@querySettings') if nsNodeQs.items
-                          else ('querySettings runtime parameter' if nsNodeQs.fromRuntime else '') -%}
-      {%- for qs in nsMerged.items -%}
-          {%- if (qs.split('=')[0] | trim | lower) in ['final', 'join_use_nulls'] -%}
-              {%- set ns.ignored = ns.ignored + [qs] -%}
-          {%- else -%}
-              {%- set ns.items = ns.items + [qs] -%}
-          {%- endif -%}
-      {%- endfor -%}
+  {%- macro setting_value(qs) -%}
+      {%- set v = (qs.split('=')[1:] | join('=')) | trim | trim('"') | trim("'") | trim | lower -%}
+      {{- '1' if v in ['1', 'true'] else ('0' if v in ['0', 'false'] else v) -}}
   {%- endmacro -%}
 
   {#===========================================================================
-    source_final_setting(srcs): the SETTINGS clause that ends a SELECT reading the node's sources
-    (srcs = sources) — the load of a table, the definition of a view. In this order:
-      1. the node's query settings (query_settings(): @querySettings, else the querySettings runtime
-         parameter);
-      2. final = 1 when readWithFinal is true (the runtime parameter — see nsReadWithFinal at the
-         top; useFinal overrides it, see view_final_setting()), so an upstream ReplacingMergeTree is read
-         with FINAL — one row per key, without the copies its load replaced. The source engines are not
-         in the node's metadata, and ClickHouse applies the setting only to the tables that support
-         FINAL — a MergeTree (upstream, source or the node's own target) is read as usual;
-      3. join_use_nulls = 1 when the joinUseNulls runtime parameter is true (nsJoinUseNulls at the
-         top). With false or not set nothing is added, so the ClickHouse user's / session's setting
-         applies.
-    Each setting is written once: ClickHouse does not resolve a repeated setting the same way
-    everywhere (tested on 26.6: an INSERT / SELECT keeps the first value, a view the last one).
-    When the node's own SQL already ends with a SETTINGS clause, the settings are appended to that
-    clause instead (a second SETTINGS clause is invalid), and a setting it already sets is not added,
-    so the node's own value is the one used (SETTINGS final = 0 opts a node out).
-    "Ends with" = the last source's join has SETTINGS after its last ')', so a SETTINGS inside a
-    subquery is not mistaken for the node's own.
-    joinAtEnd = false where the node's SQL is not the end of the statement (the Dimension and Fact
-    change-detection loads put it inside the SOURCE_ROWS CTE, the Last Modified NULL check inside a
-    subquery): its own SETTINGS then stays with it, and the statement gets its own SETTINGS clause.
-    cfg = the config whose @querySettings apply (default: the node's).
-    useJoinNulls (a view's @joinUseNulls, see view_final_setting()) replaces the joinUseNulls runtime
-    parameter when given: true -> join_use_nulls = 1, false -> join_use_nulls = 0 when pinJoinNulls
-    (the view has a JOIN, see view_has_join()), else nothing.
-    useRuntime = false: the querySettings runtime parameter is not used (a view).
+    effective_settings(ns, cfg, isView, srcs): the query settings a node's queries run with. The node's
+    own SQL (its CTEs, subqueries and the SETTINGS at the end of its SELECT) is never read for this: it is
+    wrapped as written, and its own SETTINGS act inside it only.
+    Per setting name (case-insensitive), the highest level that names it:
+      table: 1. @querySettings
+             2. runtime: final -> readWithFinal, join_use_nulls -> joinUseNulls; when those are not set,
+                the querySettings runtime parameter; any other setting -> the querySettings runtime parameter
+      view:  1. @querySettings (a view never takes runtime parameters: it is created at deploy)
+             2. final -> @final; join_use_nulls -> @joinUseNulls, else join_use_nulls = 0 when the view has a
+                JOIN (view_has_join()), so the view reads the same whatever the reader's join_use_nulls
+    readWithFinal / joinUseNulls false write nothing (the ClickHouse user's setting applies), as before.
+    Fills:
+      ns.items   - the SETTINGS to write, in order: the other settings, then final, then join_use_nulls
+      ns.other   - the settings other than final / join_use_nulls (the Clean Up DELETE takes these)
+      ns.final / ns.jun         - the value in effect: '1', '0', another value as written, or '' (not set)
+      ns.finalFrom / ns.junFrom - where it came from ('@querySettings', 'readWithFinal runtime parameter', ...)
+      ns.diffs   - one line per setting that @querySettings sets differently from the runtime parameter
+                   (table) or from @final / @joinUseNulls (view), for validate_query_settings()
+      ns.origin  - where the other settings came from ('@querySettings', 'querySettings runtime parameter',
+                   both, or '')
+    cfg = the node's config (a view passes the state it renders, so a changed @querySettings recreates it).
   ===========================================================================#}
-  {%- macro source_final_setting(srcs, useFinal=none, joinAtEnd=true, cfg=none, useJoinNulls=none, useRuntime=true, pinJoinNulls=false) -%}
-      {%- set applyFinal = nsReadWithFinal.value if useFinal is none else useFinal -%}
-      {%- set nsQs = namespace(items=[], ignored=[], origin='') -%}
-      {{- query_settings(config if cfg is none else cfg, nsQs, useRuntime) -}}
-      {%- set candidates = nsQs.items
-                           + (['final = 1'] if applyFinal else [])
-                           + ((['join_use_nulls = 1'] if nsJoinUseNulls.value == '1' else []) if useJoinNulls is none
-                              else (['join_use_nulls = 1'] if useJoinNulls else (['join_use_nulls = 0'] if pinJoinNulls else []))) -%}
-      {%- set srcList = srcs | default([], true) | list -%}
-      {%- set lastJoin = (srcList[-1].join | default('', true)) if srcList else '' -%}
-      {%- set tailText = ' ' ~ (lastJoin.split(')')[-1] | lower | replace('\n', ' ') | replace('\t', ' ') | replace('\r', ' ')) ~ ' ' -%}
-      {%- set ownSettings = joinAtEnd and ' settings ' in tailText -%}
-      {%- set nsOwn = namespace(names=[], items=[]) -%}
-      {%- if ownSettings -%}
-          {%- for part in tailText.split(' settings ')[-1].split(',') -%}
-              {%- set nsOwn.names = nsOwn.names + [part.split('=')[0] | trim] -%}
-          {%- endfor -%}
+  {%- macro effective_settings(ns, cfg=none, isView=false, srcs=none) -%}
+      {%- set cfgE = (config if config is defined else none) if cfg is none else cfg -%}
+      {%- set srcsE = (sources if sources is defined else none) if srcs is none else srcs -%}
+      {%- set nsNode = namespace(items=[], names=[]) -%}
+      {%- if cfgE and cfgE.querySettings is defined -%}
+          {{- collect_key_terms(cfgE.querySettings, nsNode) -}}
       {%- endif -%}
-      {%- for item in candidates if (item.split('=')[0] | trim | lower) not in nsOwn.names -%}
-          {%- set nsOwn.items = nsOwn.items + [item] -%}
-      {%- endfor -%}
-      {%- if nsOwn.items -%}
-          {%- if ownSettings %}
-      , {{ nsOwn.items | join(', ') }}
-          {%- else %}
-      SETTINGS {{ nsOwn.items | join(', ') }}
+      {%- set nsE = namespace(other=[], fromRuntime=false,
+                              nodeFinal='', nodeFinalItem='', nodeJun='', nodeJunItem='',
+                              rtQsFinal='', rtQsFinalItem='', rtQsJun='', rtQsJunItem='',
+                              defFinal='', defFinalItem='', defFinalFrom='', defJun='', defJunItem='', defJunFrom='', pinned=false) -%}
+      {%- for qs in nsNode.items -%}
+          {%- set name = qs.split('=')[0] | trim | lower -%}
+          {%- set nsNode.names = nsNode.names + [name] -%}
+          {%- if name == 'final' -%}
+              {%- set nsE.nodeFinal = setting_value(qs) -%}
+              {%- set nsE.nodeFinalItem = qs -%}
+          {%- elif name == 'join_use_nulls' -%}
+              {%- set nsE.nodeJun = setting_value(qs) -%}
+              {%- set nsE.nodeJunItem = qs -%}
+          {%- else -%}
+              {%- set nsE.other = nsE.other + [qs] -%}
           {%- endif -%}
+      {%- endfor -%}
+
+      {%- if not isView -%}
+          {#- final / join_use_nulls are read even when @querySettings names them: they are the runtime value
+              @querySettings is compared with -#}
+          {%- for qs in nsRuntimeQuerySettings.items -%}
+              {%- set name = qs.split('=')[0] | trim | lower -%}
+              {%- if name == 'final' -%}
+                  {%- set nsE.rtQsFinal = setting_value(qs) -%}
+                  {%- set nsE.rtQsFinalItem = qs -%}
+              {%- elif name == 'join_use_nulls' -%}
+                  {%- set nsE.rtQsJun = setting_value(qs) -%}
+                  {%- set nsE.rtQsJunItem = qs -%}
+              {%- elif name not in nsNode.names -%}
+                  {%- set nsE.other = nsE.other + [qs] -%}
+                  {%- set nsE.fromRuntime = true -%}
+              {%- endif -%}
+          {%- endfor -%}
+          {#- runtime level: readWithFinal / joinUseNulls, else the querySettings runtime parameter -#}
+          {%- if nsReadWithFinal.origin == 'runtime parameter' and not nsReadWithFinal.invalid -%}
+              {%- set nsE.defFinal = '1' if nsReadWithFinal.value else '0' -%}
+              {%- set nsE.defFinalItem = 'final = 1' if nsReadWithFinal.value else '' -%}
+              {%- set nsE.defFinalFrom = 'readWithFinal runtime parameter' -%}
+          {%- elif nsE.rtQsFinalItem -%}
+              {%- set nsE.defFinal = nsE.rtQsFinal -%}
+              {%- set nsE.defFinalItem = nsE.rtQsFinalItem -%}
+              {%- set nsE.defFinalFrom = 'querySettings runtime parameter' -%}
+          {%- endif -%}
+          {%- if nsJoinUseNulls.value in ['1', '0'] -%}
+              {%- set nsE.defJun = nsJoinUseNulls.value -%}
+              {%- set nsE.defJunItem = 'join_use_nulls = 1' if nsJoinUseNulls.value == '1' else '' -%}
+              {%- set nsE.defJunFrom = 'joinUseNulls runtime parameter' -%}
+          {%- elif nsE.rtQsJunItem -%}
+              {%- set nsE.defJun = nsE.rtQsJun -%}
+              {%- set nsE.defJunItem = nsE.rtQsJunItem -%}
+              {%- set nsE.defJunFrom = 'querySettings runtime parameter' -%}
+          {%- endif -%}
+      {%- else -%}
+          {%- if view_annotation_on(cfgE, 'final') == 'true' -%}
+              {%- set nsE.defFinal = '1' -%}
+              {%- set nsE.defFinalItem = 'final = 1' -%}
+              {%- set nsE.defFinalFrom = '@final' -%}
+          {%- endif -%}
+          {%- if view_annotation_on(cfgE, 'joinUseNulls') == 'true' -%}
+              {%- set nsE.defJun = '1' -%}
+              {%- set nsE.defJunItem = 'join_use_nulls = 1' -%}
+              {%- set nsE.defJunFrom = '@joinUseNulls' -%}
+          {%- elif view_has_join(srcsE) == 'true' -%}
+              {%- set nsE.defJun = '0' -%}
+              {%- set nsE.defJunItem = 'join_use_nulls = 0' -%}
+              {%- set nsE.defJunFrom = 'the view has a JOIN' -%}
+              {%- set nsE.pinned = true -%}
+          {%- endif -%}
+      {%- endif -%}
+
+      {%- set ns.other = nsE.other -%}
+      {%- set ns.final = nsE.nodeFinal if nsE.nodeFinalItem else nsE.defFinal -%}
+      {%- set ns.finalFrom = '@querySettings' if nsE.nodeFinalItem else nsE.defFinalFrom -%}
+      {%- set ns.jun = nsE.nodeJun if nsE.nodeJunItem else nsE.defJun -%}
+      {%- set ns.junFrom = '@querySettings' if nsE.nodeJunItem else nsE.defJunFrom -%}
+      {%- set finalItem = nsE.nodeFinalItem if nsE.nodeFinalItem else nsE.defFinalItem -%}
+      {%- set junItem = nsE.nodeJunItem if nsE.nodeJunItem else nsE.defJunItem -%}
+      {%- set ns.items = nsE.other + ([finalItem] if finalItem else []) + ([junItem] if junItem else []) -%}
+      {%- set ns.origin = ('@querySettings and the querySettings runtime parameter' if nsE.fromRuntime else '@querySettings') if (nsNode.items | length) > 0
+                          else ('querySettings runtime parameter' if nsE.fromRuntime else '') -%}
+
+      {#- Differences worth a warning: @querySettings against a runtime value that is set (table) or against
+          @final / @joinUseNulls (view; the join_use_nulls = 0 written for a view with a JOIN is not an
+          annotation, so overriding it is not reported); and, on a table, a final / join_use_nulls in the
+          querySettings runtime parameter that readWithFinal / joinUseNulls overrule. -#}
+      {%- set nsD = namespace(lines=[]) -%}
+      {%- if nsE.nodeFinalItem and nsE.defFinalFrom and nsE.nodeFinal != nsE.defFinal -%}
+          {%- if isView -%}
+              {%- set nsD.lines = nsD.lines + ['@querySettings sets ' ~ nsE.nodeFinalItem ~ ', @final sets final = 1: @querySettings is used, so the view reads its ReplacingMergeTree sources without FINAL.'] -%}
+          {%- elif nsE.nodeFinal == '0' -%}
+              {%- set nsD.lines = nsD.lines + ['@querySettings sets ' ~ nsE.nodeFinalItem ~ ', the ' ~ nsE.defFinalFrom ~ ' sets final = ' ~ nsE.defFinal ~ ': @querySettings is used, so this node reads ReplacingMergeTree tables (its sources, its own target, its column tests) without FINAL and can read the copies a load replaced.'] -%}
+          {%- elif nsE.nodeFinal == '1' -%}
+              {%- set nsD.lines = nsD.lines + ['@querySettings sets ' ~ nsE.nodeFinalItem ~ ', the ' ~ nsE.defFinalFrom ~ ' sets final = ' ~ nsE.defFinal ~ ': @querySettings is used, so this node reads ReplacingMergeTree tables with FINAL.'] -%}
+          {%- else -%}
+              {%- set nsD.lines = nsD.lines + ['@querySettings sets ' ~ nsE.nodeFinalItem ~ ', the ' ~ nsE.defFinalFrom ~ ' sets final = ' ~ nsE.defFinal ~ ': @querySettings is used.'] -%}
+          {%- endif -%}
+      {%- endif -%}
+      {%- if nsE.nodeJunItem and nsE.defJunFrom and not nsE.pinned and nsE.nodeJun != nsE.defJun -%}
+          {%- if nsE.nodeJun == '0' -%}
+              {%- set nsD.lines = nsD.lines + ['@querySettings sets ' ~ nsE.nodeJunItem ~ ', the ' ~ nsE.defJunFrom ~ ' sets join_use_nulls = ' ~ nsE.defJun ~ ": @querySettings is used, so an unmatched LEFT JOIN column here gets its type's default value ('' / 0 / nil UUID), not NULL."] -%}
+          {%- elif nsE.nodeJun == '1' -%}
+              {%- set nsD.lines = nsD.lines + ['@querySettings sets ' ~ nsE.nodeJunItem ~ ', the ' ~ nsE.defJunFrom ~ ' sets join_use_nulls = ' ~ nsE.defJun ~ ': @querySettings is used, so an unmatched LEFT JOIN column here is NULL (only a Nullable column can store it).'] -%}
+          {%- else -%}
+              {%- set nsD.lines = nsD.lines + ['@querySettings sets ' ~ nsE.nodeJunItem ~ ', the ' ~ nsE.defJunFrom ~ ' sets join_use_nulls = ' ~ nsE.defJun ~ ': @querySettings is used.'] -%}
+          {%- endif -%}
+      {%- endif -%}
+      {%- if not isView and nsE.rtQsFinalItem and nsE.defFinalFrom == 'readWithFinal runtime parameter' and nsE.rtQsFinal != nsE.defFinal -%}
+          {%- set nsD.lines = nsD.lines + [nsE.rtQsFinalItem ~ ' in the querySettings runtime parameter is not used: the readWithFinal runtime parameter (final = ' ~ nsE.defFinal ~ ') decides.'] -%}
+      {%- endif -%}
+      {%- if not isView and nsE.rtQsJunItem and nsE.defJunFrom == 'joinUseNulls runtime parameter' and nsE.rtQsJun != nsE.defJun -%}
+          {%- set nsD.lines = nsD.lines + [nsE.rtQsJunItem ~ ' in the querySettings runtime parameter is not used: the joinUseNulls runtime parameter (join_use_nulls = ' ~ nsE.defJun ~ ') decides.'] -%}
+      {%- endif -%}
+      {%- set ns.diffs = nsD.lines -%}
+  {%- endmacro -%}
+
+  {#===========================================================================
+    final_on(): 'true' when the node's own queries read with final = 1 (effective_settings(): @querySettings,
+    else readWithFinal / the querySettings runtime parameter; a view: @querySettings, else @final), else ''.
+  ===========================================================================#}
+  {%- macro final_on() -%}
+      {%- set nsF = namespace(items=[], other=[], final='', finalFrom='', jun='', junFrom='', diffs=[], origin='') -%}
+      {{- effective_settings(nsF, isView=(nsNodeVariables.desiredMatType == 'view')) -}}
+      {{- 'true' if nsF.final == '1' else '' -}}
+  {%- endmacro -%}
+
+  {#===========================================================================
+    source_final_setting(cfg, isView, srcs): the SETTINGS clause of a statement that reads the node's sources
+    — the load of a table, the definition of a view — from effective_settings(): the query settings, then
+    final, then join_use_nulls. final = 1 reads an upstream ReplacingMergeTree with FINAL (one row per key,
+    without the copies its load replaced); ClickHouse applies it only to the tables that support FINAL, so
+    a MergeTree is read as usual. Each setting is written once: ClickHouse does not resolve a repeated
+    setting the same way everywhere (tested on 26.6: an INSERT / SELECT keeps the first value, a view the
+    last one).
+    The node's SQL is never the end of the statement: Work and plain-insert Fact loads and views wrap it
+    (SELECT * FROM ( <node SQL> ) SETTINGS ...), the Dimension / Fact change-detection loads put it in the
+    SOURCE_ROWS CTE, the Last Modified NULL check in a subquery. So this clause never meets the node's own
+    SETTINGS, which stay as written and act inside the node's SQL only (tested on 26.6: there they win
+    for the reads they cover).
+  ===========================================================================#}
+  {%- macro source_final_setting(cfg=none, isView=false, srcs=none) -%}
+      {%- set nsS = namespace(items=[], other=[], final='', finalFrom='', jun='', junFrom='', diffs=[], origin='') -%}
+      {{- effective_settings(nsS, cfg, isView, srcs) -}}
+      {%- if nsS.items %}
+      SETTINGS {{ nsS.items | join(', ') }}
       {%- endif -%}
   {%- endmacro -%}
 
@@ -924,56 +1004,54 @@ macroString: |-
     cleanup_settings(): the SETTINGS clause of the Clean Up Previous Data DELETE.
       - transform_null_in = 1 by default, so a NULL business key matches in IN / NOT IN and the older
         copies of its rows are removed too;
-      - the node's query settings (query_settings()) follow. A transform_null_in in them replaces the
-        default (the user's choice is respected; validate_query_settings() warns when it is 0 and a
-        business key column is nullable).
+      - the node's query settings other than final / join_use_nulls (effective_settings()) follow. A
+        transform_null_in in them replaces the default (the user's choice is respected;
+        validate_query_settings() warns when it is 0 and a business key column is nullable).
   ===========================================================================#}
   {%- macro cleanup_settings() -%}
-      {%- set nsQs = namespace(items=[], ignored=[], origin='') -%}
-      {{- query_settings(config, nsQs) -}}
+      {%- set nsQs = namespace(items=[], other=[], final='', finalFrom='', jun='', junFrom='', diffs=[], origin='') -%}
+      {{- effective_settings(nsQs) -}}
       {%- set nsTni = namespace(userSet=false) -%}
-      {%- for item in nsQs.items if (item.split('=')[0] | trim | lower) == 'transform_null_in' -%}
+      {%- for item in nsQs.other if (item.split('=')[0] | trim | lower) == 'transform_null_in' -%}
           {%- set nsTni.userSet = true -%}
       {%- endfor -%}
-      SETTINGS {{ ((['transform_null_in = 1'] if not nsTni.userSet else []) + nsQs.items) | join(', ') }}
+      SETTINGS {{ ((['transform_null_in = 1'] if not nsTni.userSet else []) + nsQs.other) | join(', ') }}
   {%- endmacro -%}
 
   {#===========================================================================
     column_test_settings(): the SETTINGS clause that ends each column test (@not_null, @uniqueness, ...):
-      - the node's query settings (query_settings(): @querySettings, else the querySettings runtime
-        parameter — a view takes @querySettings only, as its SELECT does);
-      - final = 1 when the target is a ReplacingMergeTree and readWithFinal is true (as
+      - the node's query settings other than final / join_use_nulls (effective_settings() — a view takes
+        @querySettings only, as its SELECT does);
+      - final = 1 when the target is a ReplacingMergeTree and the node reads with final = 1 (final_on(), as
         target_final_setting()), so replaced copies are not counted.
     Node-level @tests are the user's own SQL and run as written (add SETTINGS to the test to set any).
   ===========================================================================#}
   {%- macro column_test_settings() -%}
-      {%- set nsQs = namespace(items=[], ignored=[], origin='') -%}
-      {{- query_settings(config, nsQs, nsNodeVariables.desiredMatType != 'view') -}}
-      {%- set items = nsQs.items + (['final = 1'] if (nsNodeVariables.desiredEngineReplacing and nsReadWithFinal.value) else []) -%}
+      {%- set nsQs = namespace(items=[], other=[], final='', finalFrom='', jun='', junFrom='', diffs=[], origin='') -%}
+      {{- effective_settings(nsQs, isView=(nsNodeVariables.desiredMatType == 'view')) -}}
+      {%- set items = nsQs.other + (['final = 1'] if (nsNodeVariables.desiredEngineReplacing and nsQs.final == '1') else []) -%}
       {%- if items %}
       SETTINGS {{ items | join(', ') }}
       {%- endif -%}
   {%- endmacro -%}
 
   {#===========================================================================
-    view_final_setting(state): the SETTINGS clause for a view's SELECT. A view is created at deploy and
-    takes its settings from the node only — never from the runtime parameters (readWithFinal,
-    joinUseNulls, querySettings), which belong to runs:
+    view_final_setting(state): the SETTINGS clause after a view's wrapped SELECT. A view is created at
+    deploy and takes its settings from the node only — never from the runtime parameters (readWithFinal,
+    joinUseNulls, querySettings), which belong to runs (effective_settings(), isView):
+      @querySettings                         -> those settings, final and join_use_nulls included (they win
+                                                over @final / @joinUseNulls)
       @final (or @final(true))               -> final = 1           (any other value or no @final: nothing)
       @joinUseNulls (or @joinUseNulls(true)) -> join_use_nulls = 1  (any other value or none: join_use_nulls = 0
                                                 when the view has a JOIN, ClickHouse's default, so the view
                                                 reads the same whatever the reader's join_use_nulls; else nothing)
-      @querySettings                         -> those settings      (none: nothing)
     view_runtime_parameter_note() tells the deployer when a runtime parameter is set but not used.
     @final, @joinUseNulls and @querySettings are part of the definition compared on redeploy, so adding,
     removing or changing them recreates the view.
   ===========================================================================#}
   {%- macro view_final_setting(state) -%}
       {%- set cfg = state.config if (state.config is defined and state.config) else {} -%}
-      {%- set useFinal = view_annotation_on(cfg, 'final') == 'true' -%}
-      {%- set useJoinNulls = view_annotation_on(cfg, 'joinUseNulls') == 'true' -%}
-      {%- set pinJoinNulls = view_has_join(state.sources) == 'true' -%}
-      {{- source_final_setting(state.sources, useFinal, cfg=cfg, useJoinNulls=useJoinNulls, useRuntime=false, pinJoinNulls=pinJoinNulls) -}}
+      {{- source_final_setting(cfg, true, state.sources) -}}
   {%- endmacro -%}
 
   {#===========================================================================
@@ -1023,26 +1101,9 @@ macroString: |-
   {%- endmacro -%}
 
   {#===========================================================================
-    own_join_use_nulls(srcs): '1' / '0' when the SETTINGS at the very end of the node's SQL sets
-    join_use_nulls (the node's own value, kept by source_final_setting()), else ''.
-  ===========================================================================#}
-  {%- macro own_join_use_nulls(srcs) -%}
-      {%- set srcList = srcs | default([], true) | list -%}
-      {%- set lastJoin = (srcList[-1].join | default('', true)) if srcList else '' -%}
-      {%- set tailText = ' ' ~ (lastJoin.split(')')[-1] | lower | replace('\n', ' ') | replace('\t', ' ') | replace('\r', ' ')) ~ ' ' -%}
-      {%- set nsOwnJun = namespace(value='') -%}
-      {%- if ' settings ' in tailText -%}
-          {%- for part in tailText.split(' settings ')[-1].split(',') if (part.split('=')[0] | trim) == 'join_use_nulls' -%}
-              {%- set nsOwnJun.value = '1' if (part.split('=')[1:] | join('=') | trim | trim('"') | trim("'")) in ['1', 'true'] else '0' -%}
-          {%- endfor -%}
-      {%- endif -%}
-      {{- nsOwnJun.value -}}
-  {%- endmacro -%}
-
-  {#===========================================================================
     view_join_nulls_warning(): non-failing "Warning: join_use_nulls = 1 with not-Nullable columns" on a
-    view with a JOIN whose SELECT runs with join_use_nulls = 1 (@joinUseNulls, or join_use_nulls = 1 in
-    the node SQL's own SETTINGS). ClickHouse then makes every column from the joined side Nullable, and
+    view with a JOIN whose SELECT runs with join_use_nulls = 1 (@querySettings, else @joinUseNulls — see
+    effective_settings()). ClickHouse then makes every column from the joined side Nullable, and
     reading a column the view declares not Nullable fails on every query, whatever the data. The stage
     lists the columns that are not Nullable but could be (Array, Map, Tuple, geo, JSON, ... cannot be
     Nullable and are not affected). Non-failing: a listed column can come from the other side of the
@@ -1051,14 +1112,9 @@ macroString: |-
   ===========================================================================#}
   {%- macro view_join_nulls_warning() -%}
       {%- if nsNodeVariables.desiredMatType == 'view' and sources is defined and view_has_join(sources) == 'true' -%}
-          {%- set cfg = config if (config is defined and config) else {} -%}
-          {%- set ownValue = own_join_use_nulls(sources) -%}
-          {%- set nsJun = namespace(value=('1' if view_annotation_on(cfg, 'joinUseNulls') == 'true' else '0'), source='@joinUseNulls') -%}
-          {%- if ownValue -%}
-              {%- set nsJun.value = ownValue -%}
-              {%- set nsJun.source = "the node's own SETTINGS" -%}
-          {%- endif -%}
-          {%- if nsJun.value == '1' -%}
+          {%- set nsJun = namespace(items=[], other=[], final='', finalFrom='', jun='', junFrom='', diffs=[], origin='') -%}
+          {{- effective_settings(nsJun, isView=true) -}}
+          {%- if nsJun.jun == '1' -%}
               {%- set nsCols = namespace(names=[]) -%}
               {%- for col in columns if col.nullable == false
                       and not (col.isSurrogateKey or col.isSystemVersion or col.isSystemCurrentFlag
@@ -1074,7 +1130,7 @@ macroString: |-
               {%- endfor -%}
               {%- if nsCols.names %}
           {{ test_stage('Warning: join_use_nulls = 1 with not-Nullable columns', true) }}
-          -- The view {{ node.name }} has a JOIN and its SELECT runs with join_use_nulls = 1 ({{ nsJun.source }}): ClickHouse makes every column taken from the joined side of a LEFT / RIGHT / FULL JOIN Nullable.
+          -- The view {{ node.name }} has a JOIN and its SELECT runs with join_use_nulls = 1 ({{ nsJun.junFrom }}): ClickHouse makes every column taken from the joined side of a LEFT / RIGHT / FULL JOIN Nullable.
           -- These columns are not Nullable in the view: {{ nsCols.names | join(', ') }}.
           -- Reading one of them that comes from the joined side fails on every query, even when every row has a match: "Query from view ... returned Nullable column having not Nullable type".
           -- A column from the other side of the join (or used in the ON clause) is not affected and can be ignored here.
@@ -1107,10 +1163,12 @@ macroString: |-
   {%- macro view_runtime_parameter_note() -%}
       {%- set cfg = config if (config is defined and config) else {} -%}
       {%- set nsNote = namespace(lines=[]) -%}
-      {%- if nsReadWithFinal.value and view_annotation_on(cfg, 'final') != 'true' -%}
+      {%- set nsView = namespace(items=[], other=[], final='', finalFrom='', jun='', junFrom='', diffs=[], origin='') -%}
+      {{- effective_settings(nsView, isView=true) -}}
+      {%- if nsReadWithFinal.value and nsView.final != '1' -%}
           {%- set nsNote.lines = nsNote.lines + ['readWithFinal = true: this view does not read with FINAL. Add @final to read its ReplacingMergeTree sources with FINAL.'] -%}
       {%- endif -%}
-      {%- if nsJoinUseNulls.value == '1' and view_annotation_on(cfg, 'joinUseNulls') != 'true' and own_join_use_nulls(sources) != '1' -%}
+      {%- if nsJoinUseNulls.value == '1' and nsView.jun != '1' -%}
           {%- set nsNote.lines = nsNote.lines + ['joinUseNulls = true: this view does not set join_use_nulls = 1' ~ (" (its JOINs run with join_use_nulls = 0, ClickHouse's default: an unmatched column gets its type's default value, '' / 0 / nil UUID)" if view_has_join(sources) == 'true' else '') ~ '. Add @joinUseNulls for NULL.'] -%}
       {%- endif -%}
       {%- if nsRuntimeQuerySettings.items and not (cfg.querySettings is defined and cfg.querySettings) -%}
@@ -1597,7 +1655,8 @@ macroString: |-
   {#===========================================================================
     view_definition_sql(state, comment): everything after CREATE OR REPLACE VIEW <path> for a
     state — a typed column list with the column COMMENTs, the view's COMMENT when `comment` is
-    given, then AS SELECT. ClickHouse takes column comments only in a typed list, and the view
+    given, then AS SELECT * FROM ( <the node's SQL, as written> ) and the view's SETTINGS
+    (view_final_setting()). ClickHouse takes column comments only in a typed list, and the view
     comment only before AS (COMMENT 'x', not COMMENT = 'x'): a trailing COMMENT '...' after the
     SELECT is read as a table alias when the FROM has none. The definitions compared on
     redeploy are rendered without the comment, so a description change alone does not
@@ -1617,6 +1676,7 @@ macroString: |-
       COMMENT '{{ ch_string(comment) }}'
       {%- endif %}
       AS
+      SELECT * FROM (
       {{ state.sources[0].cteString }}
       SELECT {{ state.sources[0].selectModifier | default('', true) }}
       {%- for col in state.sources[0].columns %}
@@ -1634,6 +1694,7 @@ macroString: |-
           {%- if not loop.last -%}, {%- endif %}
       {%- endfor %}
       {{ state.sources[0].join }}
+      )
       {{- view_final_setting(state) }}
   {%- endmacro -%}
 

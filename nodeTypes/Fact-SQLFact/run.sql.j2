@@ -104,7 +104,7 @@ Coalesce permits you to copy and modify this script for the purposes of using wi
                     {{ source.join }}
                 ) `T`
                 WHERE `T`.`CHECK_COL` IS NULL
-                {{- source_final_setting(sources, joinAtEnd=false) }}
+                {{- source_final_setting() }}
             {%- endif %}
         {%- endfor %}
     {%- endif %}
@@ -139,14 +139,17 @@ Coalesce permits you to copy and modify this script for the purposes of using wi
                 {%- if not loop.last %}, {%- endif %}
             {%- endfor %}
         )
-        {{- source.cteString }}
+        {#- The node's SQL is wrapped as written; the package's query settings go on the wrapper (source_final_setting()). #}
+        SELECT * FROM (
+        {{ source.cteString }}
         SELECT {{ source.selectModifier | default('', true) }}
         {%- for col in source.columns %}
             {{ get_source_transform(col) }} AS `{{ col.name }}`
             {%- if not loop.last %}, {%- endif %}
         {%- endfor %}
         {{ joinclause }}
-        {{- source_final_setting(sources) }}
+        )
+        {{- source_final_setting() }}
 
     {%- else %}
 
@@ -317,7 +320,7 @@ Coalesce permits you to copy and modify this script for the purposes of using wi
             WHERE `CHANGE_TYPE` IN ('NEW', 'CHANGED')
             {%- endif %}
             {#- An upstream ReplacingMergeTree is read with FINAL (readWithFinal parameter) #}
-            {{- source_final_setting(sources, joinAtEnd=false) }}
+            {{- source_final_setting() }}
     {# NEW / not-existing rows are found with TGT_ROW_EXISTS (0 or NULL when unmatched), not by a target column being
        NULL, so the load works with either join_use_nulls. The node's own SELECT and JOINs run with the user's settings,
        as in Preview, unless the joinUseNulls runtime parameter is true: the load then ends with join_use_nulls = 1 #}
