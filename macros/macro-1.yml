@@ -1033,7 +1033,6 @@ macroString: |-
       @joinUseNulls (or @joinUseNulls(true)) -> join_use_nulls = 1  (any other value or none: join_use_nulls = 0
                                                 when the view has a JOIN, ClickHouse's default, so the view
                                                 reads the same whatever the reader's join_use_nulls; else nothing)
-    view_runtime_parameter_note() tells the deployer when a runtime parameter is set but not used.
     @final, @joinUseNulls and @querySettings are part of the definition compared on redeploy, so adding,
     removing or changing them recreates the view.
   ===========================================================================#}
@@ -1140,37 +1139,6 @@ macroString: |-
           {%- set args = ann.parameters if (ann is mapping and ann.parameters is defined and ann.parameters) else [] -%}
           {%- set value = (args[0] | string | trim | trim('"') | trim("'") | lower) if args else 'true' -%}
           {{- 'true' if value in ['true', '1'] else '' -}}
-      {%- endif -%}
-  {%- endmacro -%}
-
-  {#===========================================================================
-    view_runtime_parameter_note(): non-failing "Info: Runtime parameters not used by views" deploy stage
-    when a runtime parameter is set that a view would otherwise follow, and the view does not have the
-    matching annotation — so nobody expects FINAL / join_use_nulls / query settings that the view does
-    not have.
-  ===========================================================================#}
-  {%- macro view_runtime_parameter_note() -%}
-      {%- set cfg = config if (config is defined and config) else {} -%}
-      {%- set nsNote = namespace(lines=[]) -%}
-      {%- set nsView = namespace(items=[], other=[], final='', finalFrom='', jun='', junFrom='', diffs=[], origin='') -%}
-      {{- effective_settings(nsView, isView=true) -}}
-      {%- if nsReadWithFinal.value and nsView.final != '1' -%}
-          {%- set nsNote.lines = nsNote.lines + ['readWithFinal = true: this view does not read with FINAL. Add @final to read its ReplacingMergeTree sources with FINAL.'] -%}
-      {%- endif -%}
-      {%- if nsJoinUseNulls.value == '1' and nsView.jun != '1' -%}
-          {%- set nsNote.lines = nsNote.lines + ['joinUseNulls = true: this view does not set join_use_nulls = 1' ~ (" (its JOINs run with join_use_nulls = 0, ClickHouse's default: an unmatched column gets its type's default value, '' / 0 / nil UUID)" if view_has_join(sources) == 'true' else '') ~ '. Add @joinUseNulls for NULL.'] -%}
-      {%- endif -%}
-      {%- if nsRuntimeQuerySettings.items and not (cfg.querySettings is defined and cfg.querySettings) -%}
-          {%- set nsNote.lines = nsNote.lines + ['querySettings (' ~ (nsRuntimeQuerySettings.items | join(', ')) ~ '): not applied to this view. Add @querySettings for settings of its own.'] -%}
-      {%- endif -%}
-      {%- if nsNote.lines %}
-
-          {{ test_stage('Info: Runtime parameters not used by views', true) }}
-          -- {{ node.name }} is a view: it is created at deploy and takes its settings from the node only (@final, @joinUseNulls, @querySettings), not from runtime parameters.
-          {%- for line in nsNote.lines %}
-          -- {{ line }}
-          {%- endfor %}
-          SELECT 1 WHERE 0
       {%- endif -%}
   {%- endmacro -%}
 
