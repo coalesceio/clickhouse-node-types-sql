@@ -1241,12 +1241,17 @@ A view is created at deploy, not at run time, so it takes every setting from its
 | `join_use_nulls` | `@querySettings`, else the `joinUseNulls` runtime parameter | `@querySettings`, else [`@joinUseNulls`](#joinusenulls): `1`; without either `0` when the view has a `JOIN` |
 | Other query settings | [`@querySettings`](#querysettings), else the `querySettings` runtime parameter | [`@querySettings`](#querysettings) |
 
-When a runtime parameter is set that a view does not follow, the view's deploy shows a passing **Info: Runtime parameters not used by views** stage, e.g.:
+**A view on a ReplacingMergeTree without `@final`** returns every copy of a key when it is queried directly (BI tools, analysts). A query that reads it with `SETTINGS final = 1` still gets one row per key, because ClickHouse runs the view's `SELECT` inside that query:
 
-```
--- readWithFinal = true: this view does not read with FINAL. Add @final to read its ReplacingMergeTree sources with FINAL.
--- joinUseNulls = true: this view does not set join_use_nulls = 1 (its JOINs run with join_use_nulls = 0, ClickHouse's default: ...). Add @joinUseNulls for NULL.
-```
+| Reader | Without `@final` | With `@final` |
+|---|---|---|
+| Downstream Work / Dimension / Fact load, `readWithFinal = true` (the load runs with `SETTINGS final = 1`) | One row per key | One row per key |
+| Downstream load, `readWithFinal = false` | Every copy | One row per key |
+| Direct query, plain `SELECT` | Every copy | One row per key |
+| Direct query with `SETTINGS final = 1` (or `final = 1` on the ClickHouse user / profile) | One row per key | One row per key |
+| Direct query with `FROM my_view FINAL` | **Every copy**: ClickHouse ignores `FINAL` on a view, with no error | One row per key |
+
+Add `@final` to a view on a ReplacingMergeTree that people query directly.
 
 ### Column Types
 
@@ -1386,7 +1391,7 @@ The older copies are removed at a background merge, at a time ClickHouse picks. 
 | # | Way | Where it is set | What it covers | Notes |
 |---|---|---|---|---|
 | 1 | **`final = 1` on the ClickHouse user or settings profile** (recommended) | ClickHouse: `ALTER USER` / `ALTER SETTINGS PROFILE` | Every query from that user: BI tools, analysts, downstream jobs | Nobody has to remember `FINAL`. See below. |
-| 2 | **`FINAL` or `SETTINGS final = 1` in the query** | The query | That one query | `SETTINGS final = 1` covers every table in the query, CTEs and joins included. |
+| 2 | **`FINAL` or `SETTINGS final = 1` in the query** | The query | That one query | `SETTINGS final = 1` covers every table in the query, CTEs, joins and views included. `FINAL` after a view name is ignored. |
 | 3 | **`readWithFinal: true`** (runtime parameter) | `--parameters` on each run | The package's own SQL: loads (sources and the node's own target), the zero key record and column-level tests. Not views | Not node-level `@tests` / `@preSQL` / `@postSQL` — add `FINAL` there yourself (a warning reminds you). See [Runtime Parameters](#runtime-parameters). |
 | 4 | **`@final` on a view** | Node annotation (Work, Dimension, Fact views) | Everyone who reads the view | The view's `SELECT` ends with `SETTINGS final = 1`, whatever `readWithFinal` is. See [`@final`](#final). |
 | 5 | **`@optimize` on a Dimension / Fact table** | Node annotation | The stored table itself: after each load `OPTIMIZE TABLE … FINAL` merges it, so even a plain `SELECT` returns one row per key | Rewrites the table on every run — for small or medium tables. A row whose `@partitionBy` value changed keeps an old copy in its old partition (only `FINAL` hides it). See [`@optimize`](#optimize). |
@@ -1742,9 +1747,10 @@ The view's `SELECT` ends with `SETTINGS final = 1`, so any ReplacingMergeTree it
 | `@final` | The view's `SELECT` |
 |---|---|
 | Set | Ends with `SETTINGS final = 1` |
-| Not set | No `SETTINGS final = 1`, whatever `readWithFinal` is (an **Info** stage says so when it is `true`) |
+| Not set | No `SETTINGS final = 1`, whatever `readWithFinal` is |
 
-* A view never follows `readWithFinal` — see [Views Use Node Settings Only](#views-use-node-settings-only).
+* A view never follows `readWithFinal` — see [Views Use Node Settings Only](#views-use-node-settings-only). A downstream load that runs with `readWithFinal = true` still reads the view with one row per key; a direct query does not.
+* `SELECT ... FROM my_view FINAL` does not help: ClickHouse ignores `FINAL` on a view. Use `SETTINGS final = 1` in the query, or `@final` on the view.
 * Adding or removing `@final` on redeploy recreates the view (**Create View**).
 * `@querySettings("final = 0")` wins over `@final`, with a **Warning: final / join_use_nulls differ from @final / @joinUseNulls** stage. `@querySettings("final = 1")` without `@final` does the same as `@final`.
 * **On a table** `@final` does nothing: a non-failing **Warning: @final on a table** stage is shown at deploy and on every run, and the load follows `@querySettings`, else `readWithFinal`.
@@ -1765,7 +1771,7 @@ The view's `SELECT` ends with `SETTINGS join_use_nulls = 1`, fixed when the view
 | `@joinUseNulls` | The view's `SELECT` | An unmatched join column |
 |---|---|---|
 | Set | Ends with `SETTINGS join_use_nulls = 1` | `NULL` — the column must be `Nullable` in the view, see below |
-| Not set, the view has a `JOIN` | Ends with `SETTINGS join_use_nulls = 0`, ClickHouse's default, whatever `joinUseNulls` is (an **Info** stage says so when it is `true`) | The type's default — `''`, `0`, nil UUID |
+| Not set, the view has a `JOIN` | Ends with `SETTINGS join_use_nulls = 0`, ClickHouse's default, whatever `joinUseNulls` is | The type's default — `''`, `0`, nil UUID |
 | Not set, no `JOIN` | Nothing added | — |
 
 * A view never follows the `joinUseNulls` runtime parameter — see [Views Use Node Settings Only](#views-use-node-settings-only).
