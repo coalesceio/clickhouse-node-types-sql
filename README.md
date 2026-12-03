@@ -1361,6 +1361,8 @@ A redeploy compares the node's deployed path with its desired path. The deployed
 | Table | **Clone Table** (from the old database) → alters, if any → **Rename Table** (into the new one) → **Drop Table** at the old path. Data is kept. |
 | View | **Rename View**, or **Drop View** + **Create View** when its definition also changed |
 
+ClickHouse has databases only: in a storage mapping, `schema` is the ClickHouse database and `database` is not used (it is usually `default`). Both paths are written as `` `<schema>`.`<name>` ``, so only a change to a mapping's `schema` is a move; changing only its `database` moves nothing, for the node's own location and for the locations a view reads from.
+
 A view is also recreated (**Create View**) when the mapping of a location it **reads from** changed, because its `SELECT` names the old database. Only the view's own source locations are compared: a change to any other location (for example the view's source is in `SRC` and only `TARGET2` changed) leaves the view as it is. Tables need nothing here: the load resolves the source with the current mapping when it runs.
 
 `ref_no_link()` always resolves a location with the environment's **current** mapping, so it is used for where an object should be now (the desired path, the run templates' load target, `ref()` in the node's SQL) but not for the deployed path: after a mapping change it would give the new database for both, and the move would never be detected.
