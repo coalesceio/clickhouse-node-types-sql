@@ -1,0 +1,106 @@
+fileVersion: 1
+id: 3a08e2fd-21b8-4e36-bb08-dea824fd3fbd
+name: Nation_Test
+operation:
+  database: ""
+  deployEnabled: true
+  description: ""
+  locationName: SRCC
+  metadata:
+    columns:
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 3c596e46-1dac-4091-bec7-abac8d0b08b4
+          stepCounter: 3a08e2fd-21b8-4e36-bb08-dea824fd3fbd
+        config: {}
+        dataType: UInt32
+        defaultValue: ""
+        description: ""
+        name: n_Nationkey
+        nativeType: UInt32
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 433751fe-26f0-4c18-93e9-f888c3b68f64
+          stepCounter: 3a08e2fd-21b8-4e36-bb08-dea824fd3fbd
+        config: {}
+        dataType: FixedString(25)
+        defaultValue: ""
+        description: ""
+        name: n_Name
+        nativeType: FixedString(25)
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 30ab9518-dc65-46c6-8712-0542b9543245
+          stepCounter: 3a08e2fd-21b8-4e36-bb08-dea824fd3fbd
+        config: {}
+        dataType: UInt32
+        defaultValue: ""
+        description: ""
+        name: n_Regionkey
+        nativeType: UInt32
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: d43efcc0-ac0f-43d3-924f-fa0a6b2003ad
+          stepCounter: 3a08e2fd-21b8-4e36-bb08-dea824fd3fbd
+        config: {}
+        dataType: String
+        defaultValue: ""
+        description: ""
+        name: n_Comment
+        nativeType: Nullable(String)
+        nullable: true
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 971da35b-d642-492d-b030-ae1ef77b5d7a
+          stepCounter: 3a08e2fd-21b8-4e36-bb08-dea824fd3fbd
+        config: {}
+        dataType: DateTime64(3)
+        defaultValue: ""
+        description: ""
+        name: last_Modified
+        nativeType: DateTime64(3)
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+  name: Nation_Test
+  schema: ""
+  sqlType: Source
+  type: sourceInput
+  version: 1
+type: Node

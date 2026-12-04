@@ -1,0 +1,9 @@
+fileVersion: 1
+id: "1023"
+name: Test_environemt_in_desktopcli
+type: Environment
+mappingDefinitions:
+  SRC:
+    schema: WORKSPACE_TANVI_SOURCE
+  TARGET:
+    schema: WORKSPACE_TANVI_TARGET

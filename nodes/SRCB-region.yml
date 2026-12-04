@@ -1,0 +1,70 @@
+fileVersion: 1
+id: 59366166-de10-4318-87ae-6acce4b44262
+name: region
+operation:
+  database: ""
+  deployEnabled: true
+  description: ""
+  locationName: SRCB
+  metadata:
+    columns:
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 55a3958e-b355-4a56-97f8-4de7b5609477
+          stepCounter: 59366166-de10-4318-87ae-6acce4b44262
+        config: {}
+        dataType: UInt32
+        defaultValue: ""
+        description: ""
+        name: r_regionkey
+        nativeType: UInt32
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 12c42f70-9568-42f1-a070-79ecd2f81f47
+          stepCounter: 59366166-de10-4318-87ae-6acce4b44262
+        config: {}
+        dataType: FixedString(25)
+        defaultValue: ""
+        description: ""
+        name: r_name
+        nativeType: FixedString(25)
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 57a6e058-c4c1-48c7-98e7-523278217eec
+          stepCounter: 59366166-de10-4318-87ae-6acce4b44262
+        config: {}
+        dataType: String
+        defaultValue: ""
+        description: ""
+        name: r_comment
+        nativeType: String
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+  name: region
+  schema: ""
+  sqlType: Source
+  type: sourceInput
+  version: 1
+type: Node

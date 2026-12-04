@@ -9,7 +9,8 @@ WITH `raw_copies` AS (
     SELECT count() AS `n` FROM {{ ref('TARGET', 'QA_D6_RMT_UP') }}
 )
 SELECT
-    CAST(`raw_copies`.`n` AS UInt64)     AS `raw_rows`,
+    CAST(`raw_copies`.`n` AS UInt64)     AS `raw_rows` ,
     CAST(`current_rows`.`n` AS UInt64)   AS `final_rows`
 FROM `raw_copies`
 CROSS JOIN `current_rows`
+SETTINGS max_threads = 10, final = 0

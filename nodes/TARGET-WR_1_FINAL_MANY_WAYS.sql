@@ -9,3 +9,4 @@ SELECT
     'read with final or not?'                                          AS `final_in_a_string`
 FROM {{ ref('TARGET', 'QA_W_SRC_CUST') }} `c`
 WHERE `c`.`cust_id` = 1
+SETTINGS max_threads = 10
