@@ -1,0 +1,11 @@
+fileVersion: 1
+id: "1021"
+mappingDefinitions:
+  SRC:
+    database: ""
+    schema: WORKSPACE_TANVI_SOURCE
+  TARGET:
+    database: ""
+    schema: WORKSPACE_TANVI_TARGET
+name: Test_environemt_in_webui
+type: Environment
