@@ -346,6 +346,8 @@ If the materialization type changes (table ↔ view), the existing object is dro
 | **Set View Comment** | The view description changed (on its own or with a rename): `ALTER TABLE ... MODIFY COMMENT` — the view is not recreated |
 | **Metadata Update-Default** | Only tests changed (`@tests`, column tests such as `@not_null`, or `@disableTests`), or annotations views ignore — the view is not recreated or altered; only the node metadata is updated |
 
+> **Note:** **Create View** does not check the view's SELECT. ClickHouse does not analyze the SELECT of a view created with a typed column list, so a wrong table, database, column or function name, or a type error, still deploys successfully. The error appears only when the view is read, by a downstream node's run or by a query. Click **Validate Select** on the node before deploying: it runs the SELECT and shows the error. This applies to Work, Dimension and Fact views.
+
 ### Removing a Work Node
 
 If a Work Node of materialization type table is deleted from a SQL Workspace, that SQL Workspace is committed to Git and that commit deployed to a higher-level Environment, then the Work Table in the target Environment will be dropped.
@@ -791,7 +793,7 @@ If the materialization type changes (table ↔ view), the existing object is dro
 
 #### Altering and Recreating the Dimension Views
 
-Dimension views follow the same stages as Work views — **Create View**, **Drop View** + **Create View**, **Rename View**, **Set View Comment**, **Metadata Update-Default**. See [Altering and Recreating the Work Views](#altering-and-recreating-the-work-views).
+Dimension views follow the same stages as Work views — **Create View**, **Drop View** + **Create View**, **Rename View**, **Set View Comment**, **Metadata Update-Default**. See [Altering and Recreating the Work Views](#altering-and-recreating-the-work-views), including the note on **Validate Select**.
 
 ### Removing a Dimension Node
 
@@ -1033,7 +1035,7 @@ If the materialization type changes (table ↔ view), the existing object is dro
 
 #### Altering and Recreating the Fact Views
 
-Fact views follow the same stages as Work views — **Create View**, **Drop View** + **Create View**, **Rename View**, **Set View Comment**, **Metadata Update-Default**. See [Altering and Recreating the Work Views](#altering-and-recreating-the-work-views).
+Fact views follow the same stages as Work views — **Create View**, **Drop View** + **Create View**, **Rename View**, **Set View Comment**, **Metadata Update-Default**. See [Altering and Recreating the Work Views](#altering-and-recreating-the-work-views), including the note on **Validate Select**.
 
 ### Removing a Fact Node
 
