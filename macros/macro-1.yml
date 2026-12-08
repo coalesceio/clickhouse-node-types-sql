@@ -1673,12 +1673,51 @@ macroString: |-
       - only renamed/moved -> Rename View (RENAME TABLE), + Set View Comment if it changed
       - only the description changed -> Set View Comment
       - anything else changed (nothing in the view) -> Metadata Update-Default
-    The definition is compared by rendering view_definition_sql() for both states. Both render
-    ref() with the current mapping, so a source location whose mapping changed (same location,
-    new database) is detected separately: only the locations of the view's own sources are
-    compared between currentState and desiredState storageLocations, so a change to any other
-    location leaves the view alone.
+    The definition is compared through view_compare_sql() for both states, so a source moved to
+    another location that maps to the same ClickHouse database is not a change. Both states use
+    the current mapping, so a source location whose mapping changed (same location, new
+    ClickHouse database) is detected separately: only the locations of the view's own sources
+    are compared between currentState and desiredState storageLocations (ch_location_namespace(),
+    the part ClickHouse uses), so a change to any other location, or to a mapping field
+    ClickHouse ignores, leaves the view alone.
   ===========================================================================#}
+
+  {#===========================================================================
+    ch_location_namespace(loc): the ClickHouse database a storage location entry (name, database,
+    schema) maps to: its schema, or its database when the schema is empty. ref() / ref_no_link()
+    render the schema today and ignore the database, so comparing this value never treats a
+    change of the ignored field as a move.
+  ===========================================================================#}
+  {%- macro ch_location_namespace(loc) -%}
+      {{- (loc.schema | default('', true) | trim) or (loc.database | default('', true) | trim) -}}
+  {%- endmacro -%}
+
+  {#===========================================================================
+    view_compare_sql(state): view_definition_sql(state) for comparing two states only, never for
+    running. In the state the node's SQL still holds the raw text {{ ref('LOC', 'NODE') }}
+    (Coalesce resolves refs after rendering), so a source moved to another location that maps to
+    the same ClickHouse database would look like a changed definition and recreate the view.
+    Here each ref('LOC' / ref_no_link('LOC' / ref_link('LOC' (single or double quotes, with or
+    without a space after the bracket) of a location in desiredState.storageLocations is
+    rewritten to the prefix ref_no_link() renders for that location, so only a real path change
+    counts. Both states are rewritten with the desired (current environment) mapping, so a
+    changed mapping on its own is still no change, as before. A location missing from the
+    mapping is left as written (plain comparison), and ref_no_link() is never called for it.
+  ===========================================================================#}
+  {%- macro view_compare_sql(state) -%}
+      {%- set marker = '__coa_view_compare__' -%}
+      {%- set ns = namespace(sql = view_definition_sql(state) | string) -%}
+      {%- for loc in desiredState.storageLocations | default([], true) if loc.name -%}
+          {%- set prefix = (ref_no_link(loc.name, marker) | string | trim) | replace('`' ~ marker ~ '`', '') -%}
+          {%- for fn in ['ref(', 'ref( ', 'ref_no_link(', 'ref_no_link( ', 'ref_link(', 'ref_link( '] -%}
+              {%- for q in ["'", '"'] -%}
+                  {%- set ns.sql = ns.sql | replace(fn ~ q ~ loc.name ~ q, 'ref(' ~ q ~ prefix ~ q) -%}
+              {%- endfor -%}
+          {%- endfor -%}
+      {%- endfor -%}
+      {{- ns.sql -}}
+  {%- endmacro -%}
+
   {%- macro view_redeploy_sql() -%}
       {%- set desPath = nsNodeVariables.desObjectNameFullPath -%}
       {%- set curPath = nsNodeVariables.curObjectNameFullPath -%}
@@ -1686,15 +1725,15 @@ macroString: |-
                           or nsNodeVariables.currentMatType != nsNodeVariables.desiredMatType -%}
       {%- set pathChanged = not isNewView and curPath != desPath -%}
 
-      {#- A source location (one the view reads from) mapped to a different database since the deploy #}
+      {#- A source location (one the view reads from) mapped to a different ClickHouse database since
+          the deploy (ch_location_namespace(): a change to the ignored mapping field is not a move) #}
       {%- set nsSrc = namespace(moved=false) -%}
       {%- if not isNewView -%}
           {%- for src in desiredState.sources | default([]) -%}
               {%- for dep in src.dependencies | default([]) -%}
                   {%- set curLoc = (currentState.storageLocations | default([], true)) | selectattr('name', 'equalto', dep.node.location.name) | list -%}
                   {%- set desLoc = (desiredState.storageLocations | default([], true)) | selectattr('name', 'equalto', dep.node.location.name) | list -%}
-                  {%- if curLoc and desLoc
-                         and (curLoc[0].database != desLoc[0].database or curLoc[0].schema != desLoc[0].schema) -%}
+                  {%- if curLoc and desLoc and ch_location_namespace(curLoc[0]) != ch_location_namespace(desLoc[0]) -%}
                       {%- set nsSrc.moved = true -%}
                   {%- endif -%}
               {%- endfor -%}
@@ -1702,7 +1741,7 @@ macroString: |-
       {%- endif -%}
 
       {%- set definitionChanged = isNewView or nsSrc.moved
-                                  or view_definition_sql(currentState) != view_definition_sql(desiredState) -%}
+                                  or view_compare_sql(currentState) != view_compare_sql(desiredState) -%}
       {%- set desiredDescription = node.description if node.description | trim | length > 0 else '' -%}
       {%- set currentDescription = '' if isNewView
                                    else (currentState.node.description if currentState.node.description | trim | length > 0 else '') -%}
