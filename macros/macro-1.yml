@@ -1703,10 +1703,20 @@ macroString: |-
     counts. Both states are rewritten with the desired (current environment) mapping, so a
     changed mapping on its own is still no change, as before. A location missing from the
     mapping is left as written (plain comparison), and ref_no_link() is never called for it.
+    Inside {{ ... }} blocks double quotes are first turned into single quotes, so changing only
+    the quote style of a ref (which renders the same SQL) is not a change either; quotes in the
+    SQL itself are left as written.
   ===========================================================================#}
   {%- macro view_compare_sql(state) -%}
       {%- set marker = '__coa_view_compare__' -%}
-      {%- set ns = namespace(sql = view_definition_sql(state) | string) -%}
+      {%- set parts = (view_definition_sql(state) | string).split('{{') -%}
+      {%- set nsQ = namespace(sql = parts[0]) -%}
+      {%- for part in parts[1:] -%}
+          {%- set pieces = part.split('}}', 1) -%}
+          {%- set nsQ.sql = nsQ.sql ~ '{{' ~ (pieces[0] | replace('"', "'"))
+                            ~ (('}}' ~ pieces[1]) if pieces | length > 1 else '') -%}
+      {%- endfor -%}
+      {%- set ns = namespace(sql = nsQ.sql) -%}
       {%- for loc in desiredState.storageLocations | default([], true) if loc.name -%}
           {%- set prefix = (ref_no_link(loc.name, marker) | string | trim) | replace('`' ~ marker ~ '`', '') -%}
           {%- for fn in ['ref(', 'ref( ', 'ref_no_link(', 'ref_no_link( ', 'ref_link(', 'ref_link( '] -%}
