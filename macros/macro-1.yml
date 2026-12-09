@@ -1670,6 +1670,10 @@ macroString: |-
     object_drop_sql() has dropped a current object of another type:
       - first deploy, type changed, or definition changed -> (Drop View at the old path when
         renamed/moved) + Create View (CREATE OR REPLACE VIEW, with the view COMMENT)
+        Create View always runs in the create phase (deploy_phase_override 'create'): a view
+        reads its upstream, which may be a node added in the same deploy (created in the create
+        phase, ordered by dependency). Drop View, Rename View, Set View Comment and Metadata
+        Update-Default don't read upstream and stay in the alter phase.
       - only renamed/moved -> Rename View (RENAME TABLE), + Set View Comment if it changed
       - only the description changed -> Set View Comment
       - anything else changed (nothing in the view) -> Metadata Update-Default
@@ -1762,7 +1766,7 @@ macroString: |-
               DROP VIEW IF EXISTS {{ curPath }}
           {%- endif %}
 
-          {{ stage('Create View') }}
+          {{ stage('Create View', true, 'sql', 'create') }}
           CREATE OR REPLACE VIEW {{ desPath }}
           {{ view_definition_sql(desiredState, desiredDescription) }}
           {%- set nsNodeVariables.metaDataChanged = true -%}
