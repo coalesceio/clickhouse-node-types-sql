@@ -2845,7 +2845,7 @@ macroString: |-
     run_tests.
   ===========================================================================#}
 
-  {#===========================================================================
+  {#-==========================================================================
     sqlview_differs(a, b): outputs "x" for every difference between two values, ignoring
     any materializationType key at any depth (equal values short-circuit). Used by
     sqlview_state_changed().
