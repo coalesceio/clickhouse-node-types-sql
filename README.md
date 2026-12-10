@@ -2276,7 +2276,7 @@ Changing the parameter does not recreate tables already deployed. Coalesce rende
   * **ReplacingMergeTree table, package changed to `MergeTree`:** the load reads its own target without `FINAL`, so it can compare against an older copy that is not merged yet and insert rows that did not change. The clean-up `DELETE` then runs on the ReplacingMergeTree as an extra mutation. The **Note: Query with FINAL** stage still describes the old engine.
   * Downstream nodes read whatever the table holds, so the extra copies reach them too, unless `readWithFinal` or a user-level `final = 1` applies `FINAL` to a table that is still a ReplacingMergeTree.
 
-  The engine shown in `system.tables` (`SELECT name, engine FROM system.tables WHERE database = '<schema>'`) is the table's real engine. To move existing tables to the new engine:
+  The engine shown in `system.tables` (`SELECT name, engine FROM system.tables WHERE database = '<database>'`) is the table's real engine. To move existing tables to the new engine:
   * Set `@engine` on the node — a changed `@engine` is kept in the node's deployed state, so the redeploy recreates the table (existing data is lost). The annotation can stay; it then simply matches the package value.
   * Or recreate the tables: deploy once without the nodes (Coalesce drops the tables), then once with them (Coalesce creates them with the new engine). A table dropped outside Coalesce is not recreated by a deploy, since the node itself has not changed.
   
