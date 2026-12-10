@@ -1621,14 +1621,16 @@ macroString: |-
     SELECT is read as a table alias when the FROM has none. The definitions compared on
     redeploy are rendered without the comment, so a description change alone does not
     recreate the view. Types come from ch_column_type() (nullability folded in).
+    withColumnComments=false leaves the column COMMENTs out (the SQL View compares without them
+    and alters column comments in place); the default writes them.
     Surrogate key and system columns (Dimension/Fact) select NULL, or the type's default value
     when the column is not Nullable (ClickHouse cannot CAST NULL to a non-Nullable type).
   ===========================================================================#}
-  {%- macro view_definition_sql(state, comment='') -%}
+  {%- macro view_definition_sql(state, comment='', withColumnComments=true) -%}
       (
           {%- for col in state.columns %}
               `{{ col.name }}` {{ ch_column_type(col) }}
-              {%- if col.description | trim | length > 0 %} COMMENT '{{ ch_string(col.description) }}'{% endif %}
+              {%- if withColumnComments and col.description | trim | length > 0 %} COMMENT '{{ ch_string(col.description) }}'{% endif %}
               {%- if not loop.last -%}, {%- endif %}
           {%- endfor %}
       )
@@ -1711,11 +1713,11 @@ macroString: |-
     mapping is left as written (plain comparison), and ref_no_link() is never called for it.
     Inside {{ ... }} blocks double quotes are first turned into single quotes, so changing only
     the quote style of a ref (which renders the same SQL) is not a change either; quotes in the
-    SQL itself are left as written.
+    SQL itself are left as written. withColumnComments is passed to view_definition_sql() (default: with).
   ===========================================================================#}
-  {%- macro view_compare_sql(state) -%}
+  {%- macro view_compare_sql(state, withColumnComments=true) -%}
       {%- set marker = '__coa_view_compare__' -%}
-      {%- set parts = (view_definition_sql(state) | string).split('{{') -%}
+      {%- set parts = (view_definition_sql(state, withColumnComments=withColumnComments) | string).split('{{') -%}
       {%- set nsQ = namespace(sql = parts[0]) -%}
       {%- for part in parts[1:] -%}
           {%- set pieces = part.split('}}', 1) -%}
@@ -2802,6 +2804,142 @@ macroString: |-
           {%- endif -%}
       {%- endif -%}
 
+  {%- endmacro -%}
+
+  {#===========================================================================
+    SECTION 8: SQL View node (View-SQLView). View-only macros. Shared macros reused:
+    view_definition_sql / view_compare_sql (definition and comparison), view_comment_sql,
+    ch_location_namespace, validate_materialization_type, object_drop_sql, alter_metadata_sql,
+    run_tests.
+  ===========================================================================#}
+
+  {#===========================================================================
+    sqlview_differs(a, b): outputs "x" for every difference between two values, ignoring
+    any materializationType key at any depth (equal values short-circuit). Used by
+    sqlview_state_changed().
+  ===========================================================================#}
+  {%- macro sqlview_differs(a, b) -%}
+      {%- if a == b -%}
+      {%- elif a is mapping and b is mapping -%}
+          {%- for key in ((a.keys() | list) + (b.keys() | list)) | unique if key != 'materializationType' -%}
+              {{- sqlview_differs(a[key] if key in a else none, b[key] if key in b else none) -}}
+          {%- endfor -%}
+      {%- elif a is iterable and b is iterable and a is not string and b is not string
+              and a is not mapping and b is not mapping and (a | length) == (b | length) -%}
+          {%- for i in range(a | length) -%}
+              {{- sqlview_differs(a[i], b[i]) -}}
+          {%- endfor -%}
+      {%- else -%}
+          x
+      {%- endif -%}
+  {%- endmacro -%}
+
+  {#===========================================================================
+    sqlview_state_changed(): 'true' when currentState and desiredState differ in anything
+    other than a materialization type, else 'false'. The node is always a view, so a stored
+    type of "table" is not a change: on this node, or on an upstream node in its sources
+    (dependencies and column lineage carry the upstream's type).
+  ===========================================================================#}
+  {%- macro sqlview_state_changed() -%}
+      {{- 'true' if sqlview_differs(desiredState, currentState) | trim | length > 0 else 'false' -}}
+  {%- endmacro -%}
+
+  {#===========================================================================
+    sqlview_source_moved(): 'true' when a storage location the view reads from (a dependency
+    of its sources) now maps to another ClickHouse database than when the view was deployed
+    (ch_location_namespace() of currentState vs desiredState storageLocations), else ''.
+    view_compare_sql() rewrites both states with the desired mapping, so this change is not
+    seen there. A change to any other location leaves the view alone.
+  ===========================================================================#}
+  {%- macro sqlview_source_moved() -%}
+      {%- set nsSrc = namespace(moved=false) -%}
+      {%- for src in desiredState.sources | default([]) -%}
+          {%- for dep in src.dependencies | default([]) -%}
+              {%- set curLoc = (currentState.storageLocations | default([], true)) | selectattr('name', 'equalto', dep.node.location.name) | list -%}
+              {%- set desLoc = (desiredState.storageLocations | default([], true)) | selectattr('name', 'equalto', dep.node.location.name) | list -%}
+              {%- if curLoc and desLoc and ch_location_namespace(curLoc[0]) != ch_location_namespace(desLoc[0]) -%}
+                  {%- set nsSrc.moved = true -%}
+              {%- endif -%}
+          {%- endfor -%}
+      {%- endfor -%}
+      {{- 'true' if nsSrc.moved else '' -}}
+  {%- endmacro -%}
+
+  {#===========================================================================
+    sqlview_create_sql(objectPath, deployPhase): "Create View" — CREATE OR REPLACE VIEW <path>
+    with the shared view_definition_sql() (typed column list with column COMMENTs, the view
+    COMMENT, the wrapped SELECT and its SETTINGS) for desiredState.
+    deployPhase: 'create' when recreating an existing view, so it runs after upstream nodes
+    added in the same deploy (created in the create phase, by dependency). A first create
+    runs in the create phase anyway.
+    A recreate keeps the view's name, so its grants stay; an SQL SECURITY / DEFINER set by
+    hand is reset to the server default.
+  ===========================================================================#}
+  {%- macro sqlview_create_sql(objectPath, deployPhase='') -%}
+      {%- set description = node.description if node.description | trim | length > 0 else '' -%}
+      {%- if deployPhase %}
+      {{ stage('Create View', true, 'sql', deployPhase) }}
+      {%- else %}
+      {{ stage('Create View') }}
+      {%- endif %}
+      CREATE OR REPLACE VIEW {{ objectPath }}
+      {{ view_definition_sql(desiredState, description) }}
+      {%- set nsNodeVariables.metaDataChanged = true -%}
+  {%- endmacro -%}
+
+  {#===========================================================================
+    sqlview_alter_sql(): in-place alters on the (already renamed) view, each only when it
+    changed: the view comment ("Set View Comment", shared view_comment_sql()), then each
+    column comment ("Set Column Comment: <col>", ALTER TABLE <view> MODIFY COLUMN `c` COMMENT;
+    '' clears it). Columns are matched by id; the column list is unchanged here (a changed
+    list recreates the view).
+  ===========================================================================#}
+  {%- macro sqlview_alter_sql() -%}
+      {%- set viewPath = nsNodeVariables.desObjectNameFullPath -%}
+
+      {#- View comment #}
+      {%- set desiredDescription = node.description if node.description | trim | length > 0 else '' -%}
+      {%- set currentDescription = currentState.node.description if currentState.node.description | trim | length > 0 else '' -%}
+      {%- if desiredDescription != currentDescription %}
+          {{ view_comment_sql(viewPath) }}
+          {%- set nsNodeVariables.metaDataChanged = true -%}
+      {%- endif %}
+
+      {#- Column comments #}
+      {%- for desCol in columns -%}
+          {%- set matchingCols = currentState.columns | selectattr('id', 'equalto', desCol.id) | list -%}
+          {%- if matchingCols -%}
+              {%- set curCol = matchingCols | first -%}
+              {%- set desColDesc = desCol.description if desCol.description | trim | length > 0 else '' -%}
+              {%- set curColDesc = curCol.description if curCol.description | trim | length > 0 else '' -%}
+              {%- if desColDesc != curColDesc %}
+          {{ stage('Set Column Comment: ' + desCol.name) }}
+          ALTER TABLE {{ viewPath }}
+          MODIFY COLUMN `{{ desCol.name }}` COMMENT '{{ ch_string(desColDesc) }}'
+                  {%- set nsNodeVariables.metaDataChanged = true -%}
+              {%- endif %}
+          {%- endif -%}
+      {%- endfor -%}
+  {%- endmacro -%}
+
+  {#===========================================================================
+    sqlview_ignored_annotations_check(): non-failing "Ignored Annotations: <node>" warning
+    listing columns with @defaultValue — a view has no column defaults, so it is ignored.
+    (@notNull is not ignored: it makes the column's declared type not Nullable, as on a
+    Work view.) Creation continues.
+  ===========================================================================#}
+  {%- macro sqlview_ignored_annotations_check() -%}
+      {%- set ns = namespace(items=[]) -%}
+      {%- for col in columns -%}
+          {%- if col.defaultValue is defined and col.defaultValue | string | trim | length > 0 -%}
+              {%- set ns.items = ns.items + [col.name + ': @defaultValue'] -%}
+          {%- endif -%}
+      {%- endfor -%}
+      {%- if ns.items | length > 0 %}
+          {{ test_stage('Ignored Annotations: ' + node.name, true) }}
+          -- @defaultValue is not supported on a view and is ignored: {{ ns.items | join(', ') }}
+          {{ fail_sql(false) }}
+      {%- endif %}
   {%- endmacro -%}
 name: macro
 type: Macro

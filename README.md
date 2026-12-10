@@ -9,6 +9,7 @@ The Coalesce Base Node Types - SQL Package for ClickHouse includes:
 * [Work](#work)
 * [Dimension](#dimension)
 * [Fact](#fact)
+* [View](#view)
 
 Concepts shared across every node type — ClickHouse table defaults, sort and partition keys, column types, data quality tests, known limitations, and usage examples — are documented once in [Common Reference](#common-reference) and linked to from each node type below.
 
@@ -17,7 +18,7 @@ Concepts shared across every node type — ClickHouse table defaults, sort and p
 ## Quick Start
 
 1. Install the package, then set the package `engine` parameter and the `readWithFinal` / `joinUseNulls` runtime parameters — see [Before You Start](#before-you-start).
-2. Pick a node type: [Work](#work) for staging and intermediate tables or views, [Dimension](#dimension) for SCD Type 1/2 dimensions, [Fact](#fact) for facts.
+2. Pick a node type: [Work](#work) for staging and intermediate tables or views, [Dimension](#dimension) for SCD Type 1/2 dimensions, [Fact](#fact) for facts, [View](#view) for a view from your SELECT.
 3. Write the SELECT, give every column an `@id`, and add the annotations the node type needs — see the [Node Annotations Matrix](#node-annotations-matrix) and [Column Annotations Matrix](#column-annotations-matrix).
 4. Deploy, then run. Validation problems are reported as named stages in the deploy and run output.
 
@@ -56,6 +57,13 @@ Concepts shared across every node type — ClickHouse table defaults, sort and p
   * [Fact Load Behaviour](#fact-load-behaviour)
   * [Fact Deployment](#fact-deployment)
   * [Removing a Fact Node](#removing-a-fact-node)
+* [View](#view)
+  * [View Node Configuration](#view-node-configuration)
+  * [View Node Annotations](#view-node-annotations)
+  * [View Column Annotations](#view-column-annotations)
+  * [View Deployment](#view-deployment)
+  * [Removing a View Node](#removing-a-view-node)
+  * [View Run](#view-run)
 * [Common Reference](#common-reference)
   * [ClickHouse Cloud Defaults](#clickhouse-cloud-defaults)
   * [Package Parameters](#package-parameters)
@@ -164,50 +172,50 @@ A side-by-side view of which annotations each node type supports, so it's easy t
 
 ### Node Annotations Matrix
 
-| Annotation | Work | Dimension | Fact |
-|---|---|---|---|
-| `@materializationType` | table / view | table / view | table / view |
-| `@orderBy` | ✅ | ✅ | ✅ |
-| `@primaryKey` | ✅ | ✅ | ✅ |
-| `@partitionBy` | ✅ | ✅ | ✅ |
-| `@settings` | ✅ | ✅ | ✅ |
-| `@querySettings` | ✅ | ✅ | ✅ |
-| `@engine` | ➖ | ✅ | ✅ |
-| `@final` | view only | view only | view only |
-| `@joinUseNulls` | view only | view only | view only |
-| `@optimize` | ➖ | table only | table only |
-| `@writeMode` | ✅ | ✅ | ✅ |
-| `@mergeStrategy` | ➖ | ✅<br/>* changeTracking<br/>* lastModified | ✅<br/>* changeTracking<br/>* lastModified<br/>* allColumnMatch |
-| `@zeroKey` (node-level) | ➖ | ✅ | ➖ |
-| `@disableTests` | ✅ | ✅ | ✅ |
-| `@tests` | ✅ | ✅ | ✅ |
-| `@preSQL` | ✅ | ✅ | ✅ |
-| `@postSQL` | ✅ | ✅ | ✅ |
-| Target Load | (TRUNCATE) INSERT | (TRUNCATE) INSERT + clean-up DELETE (MergeTree, the default), or INSERT only into a ReplacingMergeTree | (TRUNCATE) INSERT + clean-up DELETE (MergeTree, the default), or INSERT only into a ReplacingMergeTree |
+| Annotation | Work | Dimension | Fact | View |
+|---|---|---|---|---|
+| `@materializationType` | table / view | table / view | table / view | always view |
+| `@orderBy` | ✅ | ✅ | ✅ | ➖ |
+| `@primaryKey` | ✅ | ✅ | ✅ | ➖ |
+| `@partitionBy` | ✅ | ✅ | ✅ | ➖ |
+| `@settings` | ✅ | ✅ | ✅ | ➖ |
+| `@querySettings` | ✅ | ✅ | ✅ | ✅ |
+| `@engine` | ➖ | ✅ | ✅ | ➖ |
+| `@final` | view only | view only | view only | ✅ |
+| `@joinUseNulls` | view only | view only | view only | ✅ |
+| `@optimize` | ➖ | table only | table only | ➖ |
+| `@writeMode` | ✅ | ✅ | ✅ | ➖ |
+| `@mergeStrategy` | ➖ | ✅<br/>* changeTracking<br/>* lastModified | ✅<br/>* changeTracking<br/>* lastModified<br/>* allColumnMatch | ➖ |
+| `@zeroKey` (node-level) | ➖ | ✅ | ➖ | ➖ |
+| `@disableTests` | ✅ | ✅ | ✅ | ✅ |
+| `@tests` | ✅ | ✅ | ✅ | ✅ |
+| `@preSQL` | ✅ | ✅ | ✅ | ➖ |
+| `@postSQL` | ✅ | ✅ | ✅ | ➖ |
+| Target Load | (TRUNCATE) INSERT | (TRUNCATE) INSERT + clean-up DELETE (MergeTree, the default), or INSERT only into a ReplacingMergeTree | (TRUNCATE) INSERT + clean-up DELETE (MergeTree, the default), or INSERT only into a ReplacingMergeTree | none (view) |
 
 ### Column Annotations Matrix
 
-| Annotation | Work | Dimension | Fact |
-|---|---|---|---|
-| `@id` ***(required)*** | ➖ ⁴ | ✅ | ✅ |
-| `@isBusinessKey` | ➖ | ✅<br/>***(required)*** | ✅<br/>***(conditional)*** ³ |
-| `@isChangeTracking` | ➖ | ✅ | ➖ |
-| `@lastModifiedTracking` | ➖ | ✅ | ✅ |
-| `@zeroKey` (column-level) | ➖ | ✅ | ➖ |
-| `@isSurrogateKey` | ➖ | ✅ | ➖ |
-| `@isSystemVersion` | ➖ | ✅ | ➖ |
-| `@isSystemCurrentFlag` | ➖ | ✅ | ➖ |
-| `@isSystemCreateDate` | ➖ | ✅ | ✅ |
-| `@isSystemUpdateDate` | ➖ | ✅ | ✅ |
-| `@isSystemEndDate` | ➖ | ✅  | ➖ |
-| `@inHash` | ✅ | ✅ | ✅ |
-| all column tests | ✅ | ✅ | ✅ |
+| Annotation | Work | Dimension | Fact | View |
+|---|---|---|---|---|
+| `@id` ***(required)*** | ➖ ⁴ | ✅ | ✅ | ➖ ⁴ |
+| `@isBusinessKey` | ➖ | ✅<br/>***(required)*** | ✅<br/>***(conditional)*** ³ | ➖ |
+| `@isChangeTracking` | ➖ | ✅ | ➖ | ➖ |
+| `@lastModifiedTracking` | ➖ | ✅ | ✅ | ➖ |
+| `@zeroKey` (column-level) | ➖ | ✅ | ➖ | ➖ |
+| `@isSurrogateKey` | ➖ | ✅ | ➖ | ➖ |
+| `@isSystemVersion` | ➖ | ✅ | ➖ | ➖ |
+| `@isSystemCurrentFlag` | ➖ | ✅ | ➖ | ➖ |
+| `@isSystemCreateDate` | ➖ | ✅ | ✅ | ➖ |
+| `@isSystemUpdateDate` | ➖ | ✅ | ✅ | ➖ |
+| `@isSystemEndDate` | ➖ | ✅  | ➖ | ➖ |
+| `@inHash` | ✅ | ✅ | ✅ | ✅ |
+| all column tests | ✅ | ✅ | ✅ | ✅ |
 
 > See [Column-Level Data Quality Tests](#column-level-data-quality-tests) for the shared quality-test annotations in the last row.
 >
 > ³ Fact: required for an explicit `@mergeStrategy` of `changeTracking` or `lastModified`; optional otherwise — with neither `@mergeStrategy` nor `@isBusinessKey` the node is a plain insert, and `allColumnMatch` ignores it. See [Fact Load Behaviour](#fact-load-behaviour).
 >
-> ⁴ Work: optional. A Work column without `@id` is renamed by dropping it and adding a new column — see [Altering the Work Tables](#altering-the-work-tables).
+> ⁴ Work: optional. A Work column without `@id` is renamed by dropping it and adding a new column — see [Altering the Work Tables](#altering-the-work-tables). View: optional; a column rename recreates the view either way.
 
 ## Work
 
@@ -346,7 +354,7 @@ If the materialization type changes (table ↔ view), the existing object is dro
 | **Set View Comment** | The view description changed (on its own or with a rename): `ALTER TABLE ... MODIFY COMMENT` — the view is not recreated |
 | **Metadata Update-Default** | Only tests changed (`@tests`, column tests such as `@not_null`, or `@disableTests`), or annotations views ignore — the view is not recreated or altered; only the node metadata is updated |
 
-> **Note:** **Create View** does not check the view's SELECT. ClickHouse does not analyze the SELECT of a view created with a typed column list, so a wrong table, database, column or function name, or a type error, still deploys successfully. The error appears only when the view is read, by a downstream node's run or by a query. Click **Validate Select** on the node before deploying: it runs the SELECT and shows the error. This applies to Work, Dimension and Fact views.
+> **Note:** **Create View** does not check the view's SELECT. ClickHouse does not analyze the SELECT of a view created with a typed column list, so a wrong table, database, column or function name, or a type error, still deploys successfully. The error appears only when the view is read, by a downstream node's run or by a query. Click **Validate Select** on the node before deploying: it runs the SELECT and shows the error. This applies to Work, Dimension and Fact views, and to the [View](#view) node.
 
 ### Removing a Work Node
 
@@ -1047,6 +1055,110 @@ If a Fact Node of materialization type table is deleted from a SQL Workspace, th
 | **Drop Table** | Drops the target table in ClickHouse |
 
 A deleted Fact view runs **Drop View**.
+
+---
+
+## View
+
+The View node (`SQLView`) creates a ClickHouse view from your SELECT. It is always a view: it has no load, no table options and no materialization choice. Use it for a reporting layer, a renamed or filtered window onto another node, or a join that should always read the latest data. Changes are altered in place where ClickHouse allows it, so a comment change, a rename or a move does not recreate the view.
+
+### View Node Configuration
+
+The View Node type has three configuration groups:
+
+* [General](#view-general-options)
+* [Node Annotations](#view-node-annotations)
+* [Column Annotations](#view-column-annotations)
+
+#### View General Options
+
+| **Property** | **Description** |
+|----------|-------------|
+| **Storage Location** | Storage Location (ClickHouse database) where the view will be created |
+| **Node Type** | Read-only: the node type's name and ID — **View** (`SQLView`). Set from `@nodeType` when the node is created; the ID has a copy button. |
+
+### View Node Annotations
+
+| **Annotation** | **Summary** |
+|---|---|
+| `@id(id)` ***(reserved)*** | Unique identifier for the node.<br/>Static and auto-generated when the node is created — not meant to be edited. |
+| `@nodeType(type)` ***(reserved)*** | Identifies the node's type.<br/>Set automatically based on the node type chosen when the node is created. |
+| `@description(text)` ***(reserved)*** | Node-level description, written as the view `COMMENT`. Changing it alters the view in place. |
+| `@materializationType("view")` ***(reserved)*** | Added by the init template so Coalesce shows the node as a view. The node is always created as a view: the value is never checked or compared, and changing it does nothing. |
+| `@deployDisabled` ***(reserved)*** | Excludes this node from deployment. |
+| [`@querySettings(setting, ...)`](#querysettings) | Settings at the end of the view's SELECT (memory, threads, spill to disk), also used by the column tests. |
+| [`@final`](#final) | The view reads its sources with `FINAL` (`SETTINGS final = 1`). |
+| [`@joinUseNulls`](#joinusenulls) | The view's unmatched `LEFT JOIN` columns are `NULL` (`SETTINGS join_use_nulls = 1`). |
+| [`@disableTests`](#disabletests) | Controls whether configured tests are skipped. |
+| [`@tests(querySQL, continueOnFailure?, runOrder?)`](#tests) ***(repeatable)*** | Node-level data quality test, run against the view. |
+
+A view takes its settings from the node only, never from the `readWithFinal`, `joinUseNulls` or `querySettings` runtime parameters — see [Views Use Node Settings Only](#views-use-node-settings-only).
+
+### View Column Annotations
+
+| **Annotation** | **Summary** |
+|---|---|
+| `@notNull` ***(reserved)*** | Declares the column with its plain type instead of `Nullable(<type>)` in the view's column list — see [Column Types](#column-types). |
+| `@description(<text>)` ***(reserved)*** | Adds the column `COMMENT`. Changing it alters the view in place. |
+| `@defaultValue(<value>)` ***(reserved)*** | Not supported on a view: ignored, with a non-failing **Ignored Annotations** stage. |
+| [`@inHash("<hashName>", <hashOrder>)`](#inhash) ***(repeatable)*** | Marks a column as an input to a generated hash key. |
+
+🚦 The column-level data quality tests apply to View columns as described in [Column-Level Data Quality Tests](#column-level-data-quality-tests).
+
+---
+
+### View Deployment
+
+Every deployment of a View node first runs the non-failing checks shared with Work, Dimension and Fact views (for example **Warning: unmatched join rows fail to read (not-Nullable columns)** and **Warning: final / join_use_nulls differ from @final / @joinUseNulls**) and stops on an invalid `readWithFinal` or `joinUseNulls` runtime parameter value — see [Warning and Info Stages](#warning-and-info-stages).
+
+#### View Initial Deployment
+
+| **Stage** | **Description** |
+|-----------|----------------|
+| **Ignored Annotations: \<node\>** | Non-failing: lists the columns with `@defaultValue`, which a view ignores |
+| **Create View** | `CREATE OR REPLACE VIEW` with a typed column list, the column comments, the view comment and the view's `SETTINGS` |
+
+#### View Redeployment
+
+| **Stage** | **Description** |
+|-----------|----------------|
+| **Rename View** | The view is renamed or moved to another location: `RENAME TABLE <old> TO <new>` (works across databases and keeps the comments). Runs before **Create View** when both are needed. |
+| **Create View** | The definition changed — columns, types, the SQL, `DISTINCT`, CTEs, `@final`, `@joinUseNulls` or `@querySettings` — or a storage location the view reads from was mapped to another database: `CREATE OR REPLACE VIEW` with the new definition. Runs in the **create** phase of the deployment, so an upstream node added in the same deployment exists first. |
+| **Set View Comment** | Only the view description changed: `ALTER TABLE ... MODIFY COMMENT` (`''` clears it) |
+| **Set Column Comment: \<column\>** | Only a column description changed: `ALTER TABLE ... MODIFY COLUMN <column> COMMENT`, one stage per column |
+| **Metadata Update-Default** | Only tests changed (`@tests`, column tests, `@disableTests`) — nothing in ClickHouse changes |
+
+A redeploy with no change runs no stages. A change to `@materializationType` alone, on this node or in an upstream node's lineage, is not a change.
+
+ClickHouse cannot change a view's query or add a column in place (`ALTER TABLE ... MODIFY QUERY` and `ADD COLUMN` fail on a view), so any change to the definition recreates it. Recreating a view is quick and keeps no data, but read the notes below.
+
+> **Note:** **Create View** does not check the view's SELECT. ClickHouse does not analyze the SELECT of a view created with a typed column list, so a wrong table, column or function name still deploys successfully; the error appears when the view is read. Click **Validate Select** on the node before deploying.
+
+> **Note — SQL SECURITY:** The view is created with the server's default `SQL SECURITY` (`INVOKER` unless your ClickHouse service changes it). If you set `SQL SECURITY DEFINER` / a `DEFINER` on the view by hand (`ALTER TABLE ... MODIFY SQL SECURITY ...`), a recreate resets it to the default. A rename or a comment change keeps it.
+
+> **Note — grants:** ClickHouse stores grants by object name. A recreate keeps the name, so `GRANT SELECT` on the view still applies. After a **Rename View** the grants stay on the old name: grant access on the new name again.
+
+> **Note — parameterized views:** A view whose SQL uses query parameters (`{name:Type}`) deploys, and is read as `<view>(name = value)`. Reading it without the parameters fails (`Code: 90`), so column-level and node-level tests that select from the view fail on a parameterized view: use `@disableTests`, or write `@tests` that pass the parameters.
+
+> **Note — changing the node type:** Changing a Work, Dimension or Fact node of materialization type table into a View node is not supported: the View node never drops a table. Delete the node and create a View node, or change the materialization type to view first and deploy, then change the node type.
+
+### Removing a View Node
+
+If a View Node is deleted from a Workspace, that Workspace is committed to Git and that commit deployed to a higher-level Environment, the view is dropped:
+
+| **Stage** | **Description** |
+|-----------|----------------|
+| **Drop View** | Drops the view from the target Environment |
+
+### View Run
+
+A view has no load. Every run executes:
+
+| **Stage** | **Description** |
+|-----------|----------------|
+| **Pre Load Test `<n>`** | Node-level `@tests(..., "Before")` tests |
+| **Load Skipped for View** | No load is run |
+| **`<column>: <test>` \| Post Load Test `<n>`** | Column-level tests and node-level `@tests(..., "After")` tests, run against the view |
 
 ---
 
