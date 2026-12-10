@@ -1139,7 +1139,7 @@ ClickHouse cannot change a view's query or add a column in place (`ALTER TABLE .
 
 > **Note — grants:** ClickHouse stores grants by object name. A recreate keeps the name, so `GRANT SELECT` on the view still applies. After a **Rename View** the grants stay on the old name: grant access on the new name again.
 
-> **Note — parameterized views:** A view whose SQL uses query parameters (`{name:Type}`) deploys, and is read as `<view>(name = value)`. Reading it without the parameters fails (`Code: 90`), so column-level and node-level tests that select from the view fail on a parameterized view: use `@disableTests`, or write `@tests` that pass the parameters.
+> **Note — parameterized views:** A view whose SQL uses query parameters (`{name:Type}`) deploys, and is read as `<view>(name = value)`. Reading it without the parameters fails (for example `Code: 90 ... Empty list of columns passed`, or `Unknown expression identifier` when a column is named), so column-level tests, and node-level tests that select from the view without the parameters, fail on a parameterized view: use `@disableTests`, or write `@tests` that pass the parameters.
 
 > **Note — changing the node type:** Changing a Work, Dimension or Fact node of materialization type table into a View node is not supported: the View node never drops a table. Delete the node and create a View node, or change the materialization type to view first and deploy, then change the node type.
 
