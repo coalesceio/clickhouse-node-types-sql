@@ -672,17 +672,17 @@ metadata:
           {%- set idAnnotation = '@id("<ID>") ' -%}
           {#- generateUUIDv4() and now64(6) are inferred not null, so the surrogate key and the
               @isSystemUpdateDate column (a ReplacingMergeTree's version argument) need no @notNull. #}
-          {%- set ns.items = ns.items + [{'expr': 'generateUUIDv4()', 'alias': '"' ~ node.name ~ '_KEY"', 'annotation': idAnnotation ~ '@isSurrogateKey @defaultValue("generateUUIDv4()")'}] -%}
+          {%- set ns.items = ns.items + [{'expr': 'generateUUIDv4()', 'alias': '`' ~ node.name ~ '_KEY`', 'annotation': idAnnotation ~ '@isSurrogateKey @defaultValue("generateUUIDv4()")'}] -%}
           {%- for dep in sources[0].dependencies -%}
             {%- for col in dep.columns -%}
-              {%- set ns.items = ns.items + [{'expr': '"' ~ col.name ~ '"', 'alias': '"' ~ col.name ~ '"', 'annotation': idAnnotation.rstrip()}] -%}
+              {%- set ns.items = ns.items + [{'expr': '`' ~ col.name ~ '`', 'alias': '`' ~ col.name ~ '`', 'annotation': idAnnotation.rstrip()}] -%}
             {%- endfor -%}
           {%- endfor -%}
-          {%- set ns.items = ns.items + [{'expr': '1', 'alias': '"SYSTEM_VERSION"', 'annotation': idAnnotation ~ '@isSystemVersion'}] -%}
-          {%- set ns.items = ns.items + [{'expr': "'Y'", 'alias': '"SYSTEM_CURRENT_FLAG"', 'annotation': idAnnotation ~ '@isSystemCurrentFlag'}] -%}
-          {%- set ns.items = ns.items + [{'expr': 'now64(6)', 'alias': '"SYSTEM_CREATE_DATE"', 'annotation': idAnnotation ~ '@isSystemCreateDate'}] -%}
-          {%- set ns.items = ns.items + [{'expr': 'now64(6)', 'alias': '"SYSTEM_UPDATE_DATE"', 'annotation': idAnnotation ~ '@isSystemUpdateDate'}] -%}
-          {%- set ns.items = ns.items + [{'expr': "CAST('2299-12-31 23:59:59.999999' AS DateTime64(6))", 'alias': '"SYSTEM_END_DATE"', 'annotation': idAnnotation ~ '@isSystemEndDate'}] -%}
+          {%- set ns.items = ns.items + [{'expr': '1', 'alias': '`SYSTEM_VERSION`', 'annotation': idAnnotation ~ '@isSystemVersion'}] -%}
+          {%- set ns.items = ns.items + [{'expr': "'Y'", 'alias': '`SYSTEM_CURRENT_FLAG`', 'annotation': idAnnotation ~ '@isSystemCurrentFlag'}] -%}
+          {%- set ns.items = ns.items + [{'expr': 'now64(6)', 'alias': '`SYSTEM_CREATE_DATE`', 'annotation': idAnnotation ~ '@isSystemCreateDate'}] -%}
+          {%- set ns.items = ns.items + [{'expr': 'now64(6)', 'alias': '`SYSTEM_UPDATE_DATE`', 'annotation': idAnnotation ~ '@isSystemUpdateDate'}] -%}
+          {%- set ns.items = ns.items + [{'expr': "CAST('2299-12-31 23:59:59.999999' AS DateTime64(6))", 'alias': '`SYSTEM_END_DATE`', 'annotation': idAnnotation ~ '@isSystemEndDate'}] -%}
           {%- set maxExprLen = ns.items | map(attribute='expr') | map('length') | max -%}
           {%- set maxAliasLen = ns.items | map(attribute='alias') | map('length') | max -%}
           {%- for item in ns.items -%}
@@ -693,10 +693,10 @@ metadata:
               {{ ns.lines | join(',\n    ') }}
           {% for dep in sources[0].dependencies -%}
             {%- if loop.first -%}
-              FROM {{ ref_raw(dep.node.location.name, dep.node.name) }} "{{ dep.node.name }}"
+              FROM {{ ref_raw(dep.node.location.name, dep.node.name) }} `{{ dep.node.name }}`
             {%- else %}
-              INNER JOIN {{ ref_raw(dep.node.location.name, dep.node.name) }} "{{ dep.node.name }}"
-              ON "{{ sources[0].dependencies[0].node.name }}".JOIN_COLUMN = "{{ dep.node.name }}".JOIN_COLUMN
+              INNER JOIN {{ ref_raw(dep.node.location.name, dep.node.name) }} `{{ dep.node.name }}`
+              ON `{{ sources[0].dependencies[0].node.name }}`.JOIN_COLUMN = `{{ dep.node.name }}`.JOIN_COLUMN
             {%- endif -%}
           {%- endfor %}
 name: Dimension
