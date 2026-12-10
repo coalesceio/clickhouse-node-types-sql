@@ -29,8 +29,8 @@ Coalesce permits you to copy and modify this script for the purposes of using wi
         {# Drop the current object if it was another type #}
         {{ object_drop_sql() }}
 
-        {# Create View (definition changed / new), Rename View (only moved), Set View Comment
-           (description), or Metadata Update-Default — see view_redeploy_sql() #}
+        {# Create View (definition changed / new), Rename View (only moved), Set View Comment /
+           Set Column Comment (descriptions, in place), or Metadata Update-Default — see view_redeploy_sql() #}
         {{ view_redeploy_sql() }}
 
     {%- elif desiredMatType == 'table' %}

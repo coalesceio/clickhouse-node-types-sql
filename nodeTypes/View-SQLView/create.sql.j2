@@ -49,8 +49,8 @@ Coalesce permits you to copy and modify this script for the purposes of using wi
             the same ClickHouse database is no change; a source location mapped to another database
             since the deploy is (sqlview_source_moved) #}
         {%- set coreChanged = sqlview_source_moved() == 'true'
-                              or view_compare_sql(currentState, withColumnComments=false)
-                                 != view_compare_sql(desiredState, withColumnComments=false) %}
+                              or view_compare_sql(currentState)
+                                 != view_compare_sql(desiredState) %}
 
         {# Renamed or moved: rename the view (RENAME TABLE works across databases and keeps its comments) #}
         {%- if pathChanged %}

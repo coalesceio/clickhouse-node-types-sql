@@ -348,10 +348,11 @@ If the materialization type changes (table ↔ view), the existing object is dro
 
 | **Stage** | **Description** |
 |-----------|----------------|
-| **Create View** | The view definition changed (columns, types, transforms, joins, column descriptions), or a storage location the view reads from was mapped to another database: `CREATE OR REPLACE VIEW` with the new definition |
+| **Create View** | The view definition changed (columns, types, transforms, joins), or a storage location the view reads from was mapped to another database: `CREATE OR REPLACE VIEW` with the new definition |
 | **Drop View** + **Create View** | The view is renamed or moved **and** its definition changed: the old view is dropped and the new one created |
 | **Rename View** | The view is only renamed or moved: `RENAME TABLE` to the new name/location |
 | **Set View Comment** | The view description changed (on its own or with a rename): `ALTER TABLE ... MODIFY COMMENT` — the view is not recreated |
+| **Set Column Comment: \<column\>** | A column description changed (on its own or with a rename): `ALTER TABLE ... MODIFY COLUMN <column> COMMENT`, one stage per column — the view is not recreated. When the view is recreated for another change, the new comments are part of **Create View**. |
 | **Metadata Update-Default** | Only tests changed (`@tests`, column tests such as `@not_null`, or `@disableTests`), or annotations views ignore — the view is not recreated or altered; only the node metadata is updated |
 
 > **Note:** **Create View** does not check the view's SELECT. ClickHouse does not analyze the SELECT of a view created with a typed column list, so a wrong table, database, column or function name, or a type error, still deploys successfully. The error appears only when the view is read, by a downstream node's run or by a query. Click **Validate Select** on the node before deploying: it runs the SELECT and shows the error. This applies to Work, Dimension and Fact views, and to the [View](#view) node.
@@ -801,7 +802,7 @@ If the materialization type changes (table ↔ view), the existing object is dro
 
 #### Altering and Recreating the Dimension Views
 
-Dimension views follow the same stages as Work views — **Create View**, **Drop View** + **Create View**, **Rename View**, **Set View Comment**, **Metadata Update-Default**. See [Altering and Recreating the Work Views](#altering-and-recreating-the-work-views), including the note on **Validate Select**.
+Dimension views follow the same stages as Work views — **Create View**, **Drop View** + **Create View**, **Rename View**, **Set View Comment**, **Set Column Comment**, **Metadata Update-Default**. See [Altering and Recreating the Work Views](#altering-and-recreating-the-work-views), including the note on **Validate Select**.
 
 ### Removing a Dimension Node
 
@@ -1043,7 +1044,7 @@ If the materialization type changes (table ↔ view), the existing object is dro
 
 #### Altering and Recreating the Fact Views
 
-Fact views follow the same stages as Work views — **Create View**, **Drop View** + **Create View**, **Rename View**, **Set View Comment**, **Metadata Update-Default**. See [Altering and Recreating the Work Views](#altering-and-recreating-the-work-views), including the note on **Validate Select**.
+Fact views follow the same stages as Work views — **Create View**, **Drop View** + **Create View**, **Rename View**, **Set View Comment**, **Set Column Comment**, **Metadata Update-Default**. See [Altering and Recreating the Work Views](#altering-and-recreating-the-work-views), including the note on **Validate Select**.
 
 ### Removing a Fact Node
 
@@ -1125,7 +1126,7 @@ Every deployment of a View node first runs the non-failing checks shared with Wo
 | **Rename View** | The view is renamed or moved to another location: `RENAME TABLE <old> TO <new>` (works across databases and keeps the comments). Runs before **Create View** when both are needed. |
 | **Create View** | The definition changed — columns, types, the SQL, `DISTINCT`, CTEs, `@final`, `@joinUseNulls` or `@querySettings` — or a storage location the view reads from was mapped to another database: `CREATE OR REPLACE VIEW` with the new definition. Runs in the **create** phase of the deployment, so an upstream node added in the same deployment exists first. |
 | **Set View Comment** | Only the view description changed: `ALTER TABLE ... MODIFY COMMENT` (`''` clears it) |
-| **Set Column Comment: \<column\>** | Only a column description changed: `ALTER TABLE ... MODIFY COLUMN <column> COMMENT`, one stage per column |
+| **Set Column Comment: \<column\>** | Only a column description changed: `ALTER TABLE ... MODIFY COLUMN <column> COMMENT`, one stage per column (same as Work, Dimension and Fact views) |
 | **Metadata Update-Default** | Only tests changed (`@tests`, column tests, `@disableTests`) — nothing in ClickHouse changes |
 
 A redeploy with no change runs no stages. A change to `@materializationType` alone, on this node or in an upstream node's lineage, is not a change.
