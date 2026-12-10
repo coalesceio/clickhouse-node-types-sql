@@ -112,17 +112,18 @@ macroString: |-
       {%- set nsNodeVariables.desiredMatType = get_materialization_type(node.materializationType) -%}
     {%- endif -%}
 
-    {#- Current (deployed) object: `database`.`name` from the mapping it was deployed with
-        (currentState.storageLocations), so a changed location mapping (same location, new database)
-        shows up as a path change. ref_no_link() can't be used here: it resolves through the
-        environment's current mapping. A ClickHouse mapping holds only a database; schema is never
-        read. Falls back to ref_no_link when the deployed mapping has no database. The clone sits
-        next to the current object. #}
+    {#- Current (deployed) object: `schema`.`name` from the mapping it was deployed with
+        (currentState.storageLocations), so a changed location mapping (same location, new ClickHouse
+        database) shows up as a path change. ref_no_link() can't be used here: it resolves through the
+        environment's current mapping. Today the mapping's schema holds the ClickHouse database and
+        ref() / ref_no_link() render it; the mapping's database is ignored (empty or default). Falls
+        back to ref_no_link when the deployed mapping has no schema. The clone sits next to the
+        current object. #}
     {%- if currentState is defined and currentState -%}
       {%- set curLocation = (currentState.storageLocations | default([], true)) | selectattr('name', 'equalto', currentState.node.location.name) | list -%}
-      {%- set curDatabase = (curLocation[0].database | default('', true) | trim) if curLocation else '' -%}
-      {%- if curDatabase -%}
-        {%- set curPrefix = '`' ~ curDatabase ~ '`.' -%}
+      {%- set curSchema = (curLocation[0].schema | default('', true) | trim) if curLocation else '' -%}
+      {%- if curSchema -%}
+        {%- set curPrefix = '`' ~ curSchema ~ '`.' -%}
         {%- set nsNodeVariables.curObjectNameFullPath = curPrefix ~ '`' ~ currentState.node.name ~ '`' -%}
         {%- set nsNodeVariables.cloneObjectNameFullPath = curPrefix ~ '`' ~ currentState.node.name ~ '_COALESCE_INTERNAL_TABLE`' -%}
       {%- else -%}
@@ -1684,16 +1685,17 @@ macroString: |-
     the current mapping, so a source location whose mapping changed (same location, new
     ClickHouse database) is detected separately: only the locations of the view's own sources
     are compared between currentState and desiredState storageLocations (ch_location_namespace(),
-    the database only), so a change to any other location leaves the view alone.
+    the schema only; the ignored database field is not compared), so a change to any other
+    location leaves the view alone.
   ===========================================================================#}
 
   {#===========================================================================
-    ch_location_namespace(loc): the ClickHouse database a storage location entry (name, database)
-    maps to. A ClickHouse mapping holds only a database; schema is never read, so a schema value
-    left in a mapping is never treated as a move.
+    ch_location_namespace(loc): the ClickHouse database a storage location entry maps to: its
+    schema, which ref() / ref_no_link() render today. The mapping's database is ignored, so
+    changing it (e.g. "" -> default) is never treated as a move.
   ===========================================================================#}
   {%- macro ch_location_namespace(loc) -%}
-      {{- loc.database | default('', true) | trim -}}
+      {{- loc.schema | default('', true) | trim -}}
   {%- endmacro -%}
 
   {#===========================================================================
@@ -1740,7 +1742,7 @@ macroString: |-
       {%- set pathChanged = not isNewView and curPath != desPath -%}
 
       {#- A source location (one the view reads from) mapped to a different ClickHouse database since
-          the deploy (ch_location_namespace(): the database only) #}
+          the deploy (ch_location_namespace(): the schema only) #}
       {%- set nsSrc = namespace(moved=false) -%}
       {%- if not isNewView -%}
           {%- for src in desiredState.sources | default([]) -%}
