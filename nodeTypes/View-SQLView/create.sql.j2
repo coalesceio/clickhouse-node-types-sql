@@ -52,8 +52,16 @@ Coalesce permits you to copy and modify this script for the purposes of using wi
                               or view_compare_sql(currentState)
                                  != view_compare_sql(desiredState) %}
 
-        {# Renamed or moved: rename the view (RENAME TABLE works across databases and keeps its comments) #}
-        {%- if pathChanged %}
+        {# Renamed or moved:
+           - definition changed too: drop the view at the old path (alter phase), then Create View at the
+             new one below (same as Work / Dimension / Fact views). The view is recreated anyway, and
+             DROP VIEW IF EXISTS + CREATE OR REPLACE can be rerun after a failed deploy;
+           - otherwise rename it (RENAME TABLE works across databases and keeps its comments) #}
+        {%- if pathChanged and coreChanged %}
+            {{ stage('Drop View') }}
+            DROP VIEW IF EXISTS {{ nsNodeVariables.curObjectNameFullPath }}
+            {%- set nsNodeVariables.metaDataChanged = true %}
+        {%- elif pathChanged %}
             {{ stage('Rename View') }}
             RENAME TABLE {{ nsNodeVariables.curObjectNameFullPath }}
             TO {{ nsNodeVariables.desObjectNameFullPath }}

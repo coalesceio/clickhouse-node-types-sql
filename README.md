@@ -1123,7 +1123,8 @@ Every deployment of a View node first runs the non-failing checks shared with Wo
 
 | **Stage** | **Description** |
 |-----------|----------------|
-| **Rename View** | The view is renamed or moved to another location: `RENAME TABLE <old> TO <new>` (works across databases and keeps the comments). Runs before **Create View** when both are needed. |
+| **Rename View** | The view is renamed or moved to another location and its definition is unchanged: `RENAME TABLE <old> TO <new>` (works across databases and keeps the comments) |
+| **Drop View** | The view is renamed or moved and its definition changed too: `DROP VIEW IF EXISTS <old>`, then **Create View** at the new name or location (same as Work, Dimension and Fact views) |
 | **Create View** | The definition changed — columns, types, the SQL, `DISTINCT`, CTEs, `@final`, `@joinUseNulls` or `@querySettings` — or a storage location the view reads from was mapped to another database: `CREATE OR REPLACE VIEW` with the new definition. Runs in the **create** phase of the deployment, so an upstream node added in the same deployment exists first. |
 | **Set View Comment** | Only the view description changed: `ALTER TABLE ... MODIFY COMMENT` (`''` clears it) |
 | **Set Column Comment: \<column\>** | Only a column description changed: `ALTER TABLE ... MODIFY COLUMN <column> COMMENT`, one stage per column (same as Work, Dimension and Fact views) |
