@@ -1618,16 +1618,17 @@ macroString: |-
     (view_final_setting()). ClickHouse takes column comments only in a typed list, and the view
     comment only before AS (COMMENT 'x', not COMMENT = 'x'): a trailing COMMENT '...' after the
     SELECT is read as a table alias when the FROM has none. The definitions compared on
-    redeploy are rendered without the comment, so a description change alone does not
+    redeploy are rendered without the view comment and without the column COMMENTs
+    (withColumnComments=false, see view_compare_sql()), so a description change alone does not
     recreate the view. Types come from ch_column_type() (nullability folded in).
     Surrogate key and system columns (Dimension/Fact) select NULL, or the type's default value
     when the column is not Nullable (ClickHouse cannot CAST NULL to a non-Nullable type).
   ===========================================================================#}
-  {%- macro view_definition_sql(state, comment='') -%}
+  {%- macro view_definition_sql(state, comment='', withColumnComments=true) -%}
       (
           {%- for col in state.columns %}
               `{{ col.name }}` {{ ch_column_type(col) }}
-              {%- if col.description | trim | length > 0 %} COMMENT '{{ ch_string(col.description) }}'{% endif %}
+              {%- if withColumnComments and col.description | trim | length > 0 %} COMMENT '{{ ch_string(col.description) }}'{% endif %}
               {%- if not loop.last -%}, {%- endif %}
           {%- endfor %}
       )
@@ -1668,6 +1669,30 @@ macroString: |-
   {%- endmacro -%}
 
   {#===========================================================================
+    view_column_comments_sql(path): "Set Column Comment: <col>" — ALTER TABLE <view> MODIFY COLUMN
+    `c` COMMENT '...' ('' clears it) for each column whose description changed since the deploy,
+    matched by id (a column without @id has its name as id). Used on redeploy when the view is not
+    recreated (all node types). Renders nothing when no column comment changed; the caller sets
+    nsNodeVariables.metaDataChanged.
+  ===========================================================================#}
+  {%- macro view_column_comments_sql(path) -%}
+      {%- for desCol in desiredState.columns -%}
+          {%- set matchingCols = currentState.columns | selectattr('id', 'equalto', desCol.id) | list -%}
+          {%- if matchingCols -%}
+              {%- set curCol = matchingCols | first -%}
+              {%- set desColDesc = desCol.description if desCol.description | trim | length > 0 else '' -%}
+              {%- set curColDesc = curCol.description if curCol.description | trim | length > 0 else '' -%}
+              {%- if desColDesc != curColDesc %}
+
+          {{ stage('Set Column Comment: ' + desCol.name) }}
+          ALTER TABLE {{ path }}
+          MODIFY COLUMN `{{ desCol.name }}` COMMENT '{{ ch_string(desColDesc) }}'
+              {%- endif %}
+          {%- endif -%}
+      {%- endfor -%}
+  {%- endmacro -%}
+
+  {#===========================================================================
     view_redeploy_sql(): the view branch of create.sql.j2 for every node type, after
     object_drop_sql() has dropped a current object of another type:
       - first deploy, type changed, or definition changed -> (Drop View at the old path when
@@ -1676,8 +1701,12 @@ macroString: |-
         reads its upstream, which may be a node added in the same deploy (created in the create
         phase, ordered by dependency). Drop View, Rename View, Set View Comment and Metadata
         Update-Default don't read upstream and stay in the alter phase.
-      - only renamed/moved -> Rename View (RENAME TABLE), + Set View Comment if it changed
-      - only the description changed -> Set View Comment
+      - only renamed/moved -> Rename View (RENAME TABLE), + Set View Comment / Set Column Comment
+        if they changed
+      - only the view description or column descriptions changed -> Set View Comment and / or
+        Set Column Comment (ALTER TABLE ... MODIFY COLUMN ... COMMENT), in place
+      Column comments are left out of the definition compare (view_compare_sql()), so changing
+      them never recreates the view.
       - anything else changed (nothing in the view) -> Metadata Update-Default
     The definition is compared through view_compare_sql() for both states, so a source moved to
     another location that maps to the same ClickHouse database is not a change. Both states use
@@ -1709,11 +1738,12 @@ macroString: |-
     mapping is left as written (plain comparison), and ref_no_link() is never called for it.
     Inside {{ ... }} blocks double quotes are first turned into single quotes, so changing only
     the quote style of a ref (which renders the same SQL) is not a change either; quotes in the
-    SQL itself are left as written.
+    SQL itself are left as written. Column COMMENTs are left out (view_definition_sql(...,
+    withColumnComments=false)): a column comment change is altered in place, never a recreate.
   ===========================================================================#}
   {%- macro view_compare_sql(state) -%}
       {%- set marker = '__coa_view_compare__' -%}
-      {%- set parts = (view_definition_sql(state) | string).split('{{') -%}
+      {%- set parts = (view_definition_sql(state, withColumnComments=false) | string).split('{{') -%}
       {%- set nsQ = namespace(sql = parts[0]) -%}
       {%- for part in parts[1:] -%}
           {%- set pieces = part.split('}}', 1) -%}
@@ -1760,6 +1790,8 @@ macroString: |-
       {%- set currentDescription = '' if isNewView
                                    else (currentState.node.description if currentState.node.description | trim | length > 0 else '') -%}
 
+      {%- set columnCommentSql = '' if (isNewView or definitionChanged) else (view_column_comments_sql(desPath) | string) -%}
+
       {%- if definitionChanged %}
           {%- if pathChanged %}
               {{ stage('Drop View') }}
@@ -1771,7 +1803,7 @@ macroString: |-
           {{ view_definition_sql(desiredState, desiredDescription) }}
           {%- set nsNodeVariables.metaDataChanged = true -%}
 
-      {%- elif pathChanged or currentDescription != desiredDescription %}
+      {%- elif pathChanged or currentDescription != desiredDescription or columnCommentSql | trim %}
           {%- if pathChanged %}
               {{ stage('Rename View') }}
               RENAME TABLE {{ curPath }}
@@ -1781,6 +1813,7 @@ macroString: |-
 
           {{ view_comment_sql(desPath) }}
           {%- endif %}
+          {{- columnCommentSql }}
           {%- set nsNodeVariables.metaDataChanged = true -%}
 
       {%- elif currentState != desiredState %}
