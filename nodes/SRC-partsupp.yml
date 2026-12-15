@@ -1,0 +1,106 @@
+fileVersion: 1
+id: 77cf4d91-3346-45be-9341-b5c7e3a3004e
+name: partsupp
+operation:
+  database: ""
+  deployEnabled: true
+  description: ""
+  locationName: SRC
+  metadata:
+    columns:
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: da0cc636-d58d-41ba-96c7-e8db5eb5e10b
+          stepCounter: 77cf4d91-3346-45be-9341-b5c7e3a3004e
+        config: {}
+        dataType: UInt32
+        defaultValue: ""
+        description: ""
+        name: ps_partkey
+        nativeType: UInt32
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 9721f8f7-be24-476a-8df9-004ddebd57db
+          stepCounter: 77cf4d91-3346-45be-9341-b5c7e3a3004e
+        config: {}
+        dataType: UInt32
+        defaultValue: ""
+        description: ""
+        name: ps_suppkey
+        nativeType: UInt32
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 47485ffa-670e-4c63-9f27-4111db3b0f05
+          stepCounter: 77cf4d91-3346-45be-9341-b5c7e3a3004e
+        config: {}
+        dataType: Int32
+        defaultValue: ""
+        description: ""
+        name: ps_availqty
+        nativeType: Int32
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 3e54a85d-59de-4bf6-b144-2a15f0e8b7be
+          stepCounter: 77cf4d91-3346-45be-9341-b5c7e3a3004e
+        config: {}
+        dataType: Decimal(12, 2)
+        defaultValue: ""
+        description: ""
+        name: ps_supplycost
+        nativeType: Decimal(12, 2)
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: c937fd04-12de-4be8-aca6-33cbeef1b0e8
+          stepCounter: 77cf4d91-3346-45be-9341-b5c7e3a3004e
+        config: {}
+        dataType: String
+        defaultValue: ""
+        description: ""
+        name: ps_comment
+        nativeType: String
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+  name: partsupp
+  schema: ""
+  sqlType: Source
+  type: sourceInput
+  version: 1
+type: Node

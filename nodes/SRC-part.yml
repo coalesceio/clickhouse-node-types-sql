@@ -1,0 +1,178 @@
+fileVersion: 1
+id: 7f2b8b65-5634-453a-828a-5d65aedd019e
+name: part
+operation:
+  database: ""
+  deployEnabled: true
+  description: ""
+  locationName: SRC
+  metadata:
+    columns:
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: bc252000-9789-4432-8908-e47a38376f8b
+          stepCounter: 7f2b8b65-5634-453a-828a-5d65aedd019e
+        config: {}
+        dataType: UInt32
+        defaultValue: ""
+        description: ""
+        name: p_partkey
+        nativeType: UInt32
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 8d8b8c09-4297-4b5f-bea1-25a884761814
+          stepCounter: 7f2b8b65-5634-453a-828a-5d65aedd019e
+        config: {}
+        dataType: String
+        defaultValue: ""
+        description: ""
+        name: p_name
+        nativeType: String
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: ec7d78ab-a745-4ae0-9e6d-1482d662376a
+          stepCounter: 7f2b8b65-5634-453a-828a-5d65aedd019e
+        config: {}
+        dataType: FixedString(25)
+        defaultValue: ""
+        description: ""
+        name: p_mfgr
+        nativeType: FixedString(25)
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 498a80b9-5db2-4d81-b2ad-606bbbfdb019
+          stepCounter: 7f2b8b65-5634-453a-828a-5d65aedd019e
+        config: {}
+        dataType: FixedString(10)
+        defaultValue: ""
+        description: ""
+        name: p_brand
+        nativeType: FixedString(10)
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: a27bc277-fa3e-4a40-bbab-a22763e3eec9
+          stepCounter: 7f2b8b65-5634-453a-828a-5d65aedd019e
+        config: {}
+        dataType: String
+        defaultValue: ""
+        description: ""
+        name: p_type
+        nativeType: String
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: f2265ced-5e14-45b2-a2e4-97434735881e
+          stepCounter: 7f2b8b65-5634-453a-828a-5d65aedd019e
+        config: {}
+        dataType: Int32
+        defaultValue: ""
+        description: ""
+        name: p_size
+        nativeType: Int32
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 99467388-291b-42bb-ba2d-24ce10bb5a3d
+          stepCounter: 7f2b8b65-5634-453a-828a-5d65aedd019e
+        config: {}
+        dataType: FixedString(10)
+        defaultValue: ""
+        description: ""
+        name: p_container
+        nativeType: FixedString(10)
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: c61081e2-9914-474f-9b57-626dd8b8c555
+          stepCounter: 7f2b8b65-5634-453a-828a-5d65aedd019e
+        config: {}
+        dataType: Decimal(12, 2)
+        defaultValue: ""
+        description: ""
+        name: p_retailprice
+        nativeType: Decimal(12, 2)
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: ffa98b75-c983-47a1-a97f-494792e4a94c
+          stepCounter: 7f2b8b65-5634-453a-828a-5d65aedd019e
+        config: {}
+        dataType: String
+        defaultValue: ""
+        description: ""
+        name: p_comment
+        nativeType: String
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+  name: part
+  schema: ""
+  sqlType: Source
+  type: sourceInput
+  version: 1
+type: Node

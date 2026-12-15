@@ -1,0 +1,304 @@
+fileVersion: 1
+id: d4d5f415-7fb9-46ab-b7ca-eeec606a4fae
+name: lineitem
+operation:
+  database: ""
+  deployEnabled: true
+  description: ""
+  locationName: SRC
+  metadata:
+    columns:
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 5fcc69df-b151-4929-b6bb-a7f8174982ca
+          stepCounter: d4d5f415-7fb9-46ab-b7ca-eeec606a4fae
+        config: {}
+        dataType: UInt32
+        defaultValue: ""
+        description: ""
+        name: l_orderkey
+        nativeType: UInt32
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 1e946655-1322-4fbf-a75d-ad9c404d5ed2
+          stepCounter: d4d5f415-7fb9-46ab-b7ca-eeec606a4fae
+        config: {}
+        dataType: UInt32
+        defaultValue: ""
+        description: ""
+        name: l_partkey
+        nativeType: UInt32
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 4beccd80-b113-43be-8313-0eae8ed0d0c6
+          stepCounter: d4d5f415-7fb9-46ab-b7ca-eeec606a4fae
+        config: {}
+        dataType: UInt32
+        defaultValue: ""
+        description: ""
+        name: l_suppkey
+        nativeType: UInt32
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 1fc002e6-b6f0-4e88-89cb-cad4683603ea
+          stepCounter: d4d5f415-7fb9-46ab-b7ca-eeec606a4fae
+        config: {}
+        dataType: Int32
+        defaultValue: ""
+        description: ""
+        name: l_linenumber
+        nativeType: Int32
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 27e863e7-4b2a-450c-9e68-1705f1fc7d1f
+          stepCounter: d4d5f415-7fb9-46ab-b7ca-eeec606a4fae
+        config: {}
+        dataType: Decimal(12, 2)
+        defaultValue: ""
+        description: ""
+        name: l_quantity
+        nativeType: Decimal(12, 2)
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 8a2d3a59-3427-402f-aa09-bcf517278b3c
+          stepCounter: d4d5f415-7fb9-46ab-b7ca-eeec606a4fae
+        config: {}
+        dataType: Decimal(12, 2)
+        defaultValue: ""
+        description: ""
+        name: l_extendedprice
+        nativeType: Decimal(12, 2)
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 5d7dddeb-7619-4cfb-94b1-d16c9e94bae7
+          stepCounter: d4d5f415-7fb9-46ab-b7ca-eeec606a4fae
+        config: {}
+        dataType: Decimal(12, 2)
+        defaultValue: ""
+        description: ""
+        name: l_discount
+        nativeType: Decimal(12, 2)
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 90980a73-3bdc-4601-82c1-518bf1c265d6
+          stepCounter: d4d5f415-7fb9-46ab-b7ca-eeec606a4fae
+        config: {}
+        dataType: Decimal(12, 2)
+        defaultValue: ""
+        description: ""
+        name: l_tax
+        nativeType: Decimal(12, 2)
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: a497a8e2-1ff1-4731-84a0-abf841798280
+          stepCounter: d4d5f415-7fb9-46ab-b7ca-eeec606a4fae
+        config: {}
+        dataType: FixedString(1)
+        defaultValue: ""
+        description: ""
+        name: l_returnflag
+        nativeType: FixedString(1)
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 9e8c99de-eb03-4bee-9cbb-4c1d3b916a9c
+          stepCounter: d4d5f415-7fb9-46ab-b7ca-eeec606a4fae
+        config: {}
+        dataType: FixedString(1)
+        defaultValue: ""
+        description: ""
+        name: l_linestatus
+        nativeType: FixedString(1)
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: eee5ed97-a160-45be-a711-92c31776eabb
+          stepCounter: d4d5f415-7fb9-46ab-b7ca-eeec606a4fae
+        config: {}
+        dataType: Date
+        defaultValue: ""
+        description: ""
+        name: l_shipdate
+        nativeType: Date
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 20c2cadb-51bb-4fd3-b38b-386e101b45f1
+          stepCounter: d4d5f415-7fb9-46ab-b7ca-eeec606a4fae
+        config: {}
+        dataType: Date
+        defaultValue: ""
+        description: ""
+        name: l_commitdate
+        nativeType: Date
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: b508164e-4f21-4b88-a5b1-25c3e0e619d1
+          stepCounter: d4d5f415-7fb9-46ab-b7ca-eeec606a4fae
+        config: {}
+        dataType: Date
+        defaultValue: ""
+        description: ""
+        name: l_receiptdate
+        nativeType: Date
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 5619cc44-01c9-4c81-8007-ae72df9c1da4
+          stepCounter: d4d5f415-7fb9-46ab-b7ca-eeec606a4fae
+        config: {}
+        dataType: FixedString(25)
+        defaultValue: ""
+        description: ""
+        name: l_shipinstruct
+        nativeType: FixedString(25)
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 69fdda5a-3340-4ce1-b4a8-78e3b18e58b4
+          stepCounter: d4d5f415-7fb9-46ab-b7ca-eeec606a4fae
+        config: {}
+        dataType: FixedString(10)
+        defaultValue: ""
+        description: ""
+        name: l_shipmode
+        nativeType: FixedString(10)
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 1432f5b4-00d2-43b7-823f-465bc7ea9a10
+          stepCounter: d4d5f415-7fb9-46ab-b7ca-eeec606a4fae
+        config: {}
+        dataType: String
+        defaultValue: ""
+        description: ""
+        name: l_comment
+        nativeType: String
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+  name: lineitem
+  schema: ""
+  sqlType: Source
+  type: sourceInput
+  version: 1
+type: Node

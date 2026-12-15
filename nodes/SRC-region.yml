@@ -1,0 +1,70 @@
+fileVersion: 1
+id: 0456e7bd-0b8c-451e-8936-f7fe239c5b8f
+name: region
+operation:
+  database: ""
+  deployEnabled: true
+  description: ""
+  locationName: SRC
+  metadata:
+    columns:
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 9aa37c1b-c2b6-4516-98b7-5629db05c1cd
+          stepCounter: 0456e7bd-0b8c-451e-8936-f7fe239c5b8f
+        config: {}
+        dataType: UInt32
+        defaultValue: ""
+        description: ""
+        name: r_regionkey
+        nativeType: UInt32
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 7b17582f-2486-4ed0-8680-cbaa7c617291
+          stepCounter: 0456e7bd-0b8c-451e-8936-f7fe239c5b8f
+        config: {}
+        dataType: FixedString(25)
+        defaultValue: ""
+        description: ""
+        name: r_name
+        nativeType: FixedString(25)
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 5b84fb9c-acff-4e7d-870d-b9af6d614c1d
+          stepCounter: 0456e7bd-0b8c-451e-8936-f7fe239c5b8f
+        config: {}
+        dataType: String
+        defaultValue: ""
+        description: ""
+        name: r_comment
+        nativeType: String
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+  name: region
+  schema: ""
+  sqlType: Source
+  type: sourceInput
+  version: 1
+type: Node
