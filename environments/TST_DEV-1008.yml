@@ -1,5 +1,9 @@
 fileVersion: 1
 id: "1008"
-mappingDefinitions: {}
+mappingDefinitions:
+  SRC:
+    database: WORKSPACE_ANANDHI
+  TARGET:
+    database: WORKSPACE_ANANDHI_TST_DEPLOY
 name: TST_DEV
 type: Environment
