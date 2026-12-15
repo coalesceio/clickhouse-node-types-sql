@@ -1,9 +1,0 @@
-fileVersion: 1
-id: "154"
-mappingDefinitions:
-  SRC:
-    database: WORKSPACE_TANVI_SOURCE
-  TARGET:
-    database: WORKSPACE_TANVI_QA2
-name: new_env_from_PR
-type: Environment

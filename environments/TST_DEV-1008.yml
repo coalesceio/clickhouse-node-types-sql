@@ -1,5 +1,5 @@
 fileVersion: 1
-id: "139"
+id: "1008"
 mappingDefinitions: {}
-name: ClickHouse-SQL-Deploy
+name: TST_DEV
 type: Environment
