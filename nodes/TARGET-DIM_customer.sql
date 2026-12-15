@@ -2,7 +2,7 @@
 @nodeType("SQLDimension")
 SELECT
     generateUUIDv4()                                    AS `DIM_customer_KEY`    @id("8a2505") @isSurrogateKey @defaultValue("generateUUIDv4()"),
-    `c_custkey`                                         AS `c_custkey`           @id("89a954"),
+    `c_custkey`                                         AS `c_custkey`           @id("89a954") @isBusinessKey,
     `c_name`                                            AS `c_name`              @id("2ab35a"),
     `c_address`                                         AS `c_address`           @id("b44624"),
     `c_nationkey`                                       AS `c_nationkey`         @id("86d497"),

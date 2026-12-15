@@ -2,7 +2,7 @@
 @nodeType("SQLDimension")
 SELECT
     generateUUIDv4()                                    AS `DIM_partsupp_KEY`    @id("f0b38d") @isSurrogateKey @defaultValue("generateUUIDv4()"),
-    `ps_partkey`                                        AS `ps_partkey`          @id("c0efb7"),
+    `ps_partkey`                                        AS `ps_partkey`          @id("c0efb7") @isBusinessKey,
     `ps_suppkey`                                        AS `ps_suppkey`          @id("8cde3e"),
     `ps_availqty`                                       AS `ps_availqty`         @id("f95139"),
     `ps_supplycost`                                     AS `ps_supplycost`       @id("06b25d"),

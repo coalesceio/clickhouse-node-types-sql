@@ -2,7 +2,7 @@
 @nodeType("SQLDimension")
 SELECT
     generateUUIDv4()                                    AS `DIM_region_KEY`      @id("1bfc97") @isSurrogateKey @defaultValue("generateUUIDv4()"),
-    `r_regionkey`                                       AS `r_regionkey`         @id("c51c0c"),
+    `r_regionkey`                                       AS `r_regionkey`         @id("c51c0c") @isBusinessKey,
     `r_name`                                            AS `r_name`              @id("190088"),
     `r_comment`                                         AS `r_comment`           @id("1e1190"),
     1                                                   AS `SYSTEM_VERSION`      @id("6b3ba7") @isSystemVersion,

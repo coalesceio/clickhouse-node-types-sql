@@ -2,7 +2,7 @@
 @nodeType("SQLDimension")
 SELECT
     generateUUIDv4()                                    AS `DIM_lineitem_KEY`    @id("7083e3") @isSurrogateKey @defaultValue("generateUUIDv4()"),
-    `l_orderkey`                                        AS `l_orderkey`          @id("86aa68"),
+    `l_orderkey`                                        AS `l_orderkey`          @id("86aa68") @isBusinessKey,
     `l_partkey`                                         AS `l_partkey`           @id("32e521"),
     `l_suppkey`                                         AS `l_suppkey`           @id("bfb324"),
     `l_linenumber`                                      AS `l_linenumber`        @id("d93457"),
