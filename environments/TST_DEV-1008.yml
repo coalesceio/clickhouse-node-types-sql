@@ -4,6 +4,6 @@ mappingDefinitions:
   SRC:
     database: WORKSPACE_ANANDHI
   TARGET:
-    database: WORKSPACE_ANANDHI_TST_DEPLOY
+    database: WORKSPACE_ANANDHI_TST_DEPLOY1
 name: TST_DEV
 type: Environment
