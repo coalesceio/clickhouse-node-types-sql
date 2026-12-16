@@ -1,0 +1,33 @@
+config:
+  entities:
+    nodeTypes:
+      SQLDimension:
+        defaultStorageLocation: null
+        isDisabled: false
+      SQLFact:
+        defaultStorageLocation: null
+        isDisabled: false
+      SQLWork:
+        defaultStorageLocation: null
+        isDisabled: false
+  packageVariables: |-
+    {#- -------------------------------
+        PACKAGE PARAMETER: engine
+        -------------------------------
+        ENGINE for every Dimension / Fact.
+        @engine on a node overrides it.
+        A plain-insert Fact stays MergeTree.
+
+        Options:
+          "" (MergeTree)
+          "MergeTree"
+          "ReplacingMergeTree"
+        Default: MergeTree
+        ------------------------------- -#}
+    {%- set packageParameter = namespace(engine = "") -%}
+fileVersion: 1
+id: "@coalesce/clickhouse/clickhouse-base-node-types-sql"
+name: V100
+packageID: "@coalesce/clickhouse/clickhouse-base-node-types-sql"
+releaseID: 26576a17-1169-4a6a-91ec-b889c47882a3
+type: Package
