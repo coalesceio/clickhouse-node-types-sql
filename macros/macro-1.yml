@@ -206,7 +206,7 @@ macroString: |-
     nsNodeVariables: shared per-render state for the templates and alter_ macros
       desiredMatType / currentMatType       normalized type, '' when absent
                                             (desired falls back to node in run)
-      des/curObjectNameFullPath             `DB`.`SCHEMA`.`NAME`
+      des/curObjectNameFullPath             `DB`.`NAME`
       cloneObjectNameFullPath               <current name>_COALESCE_INTERNAL_TABLE
       alterObjectNameFullPath               what alter_ macros change: clone (table) / view
       droppedColumns / renamedColumns       quoted current column names
