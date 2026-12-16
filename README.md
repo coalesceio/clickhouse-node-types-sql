@@ -1470,6 +1470,8 @@ To keep later sort-key changes cheap, set `@primaryKey` to the leading column(s)
 
 ### Storage Location Changes
 
+A ClickHouse storage location maps to a **database** only. In the storage mapping, set `database` to the ClickHouse database and leave `schema` out: a mapping that sets `schema` is rejected. Nodes deployed earlier with the database in `schema` (`database: ""` or `database: default` + `schema: <database>`) need no change: their deployed mapping is read as that database, so the next deploy does not move or recreate them.
+
 A redeploy compares the node's deployed path with its desired path. The deployed path is built from the mapping the node was deployed with (`currentState.storageLocations`), so both a node moved to another location and a location whose mapping changed (same location, new database) count as a move:
 
 | Node | Stages |
