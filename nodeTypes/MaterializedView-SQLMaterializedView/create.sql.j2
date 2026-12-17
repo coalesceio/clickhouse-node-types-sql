@@ -9,12 +9,12 @@ Coalesce permits you to copy and modify this script for the purposes of using wi
 {#---------------------------------------------------------------------------------------------#}
 
 {#- MV list into nsOut.items: one entry per @mv.
-    Name: MV_<NODE>_<NAME> (NAME uppercased) or MV_<NODE>_<n>, n = position of the @mv #}
+    Name: MV_<NAME> (as given) or MV_<NODE>_<n>, n = position of the @mv #}
 {%- macro mv_list(nodeObj, mvConfig, nsOut) -%}
     {%- for mv in mvConfig | default([], true) -%}
         {%- set given = (mv.parameters[1] | default('', true) | string | trim) if mv.parameters | length > 1 else '' -%}
         {%- set label = given if given else loop.index | string -%}
-        {%- set mvName = 'MV_' ~ nodeObj.name ~ '_' ~ (label | upper) -%}
+        {%- set mvName = ('MV_' ~ given) if given else ('MV_' ~ nodeObj.name ~ '_' ~ loop.index) -%}
         {%- set nsOut.items = nsOut.items + [{'name': mvName,
                                               'label': label,
                                               'path': ref_no_link(nodeObj.location.name, mvName),
@@ -26,7 +26,7 @@ Coalesce permits you to copy and modify this script for the purposes of using wi
     {%- for mv in mvs %}
 
     {{ stage('Create materialized view ' ~ loop.index ~ ' - ' ~ mv.label) }}
-    CREATE MATERIALIZED VIEW IF NOT EXISTS {{ mv.path }}
+    CREATE MATERIALIZED VIEW {{ mv.path }}
     TO {{ nsNodeVariables.desObjectNameFullPath }}
     AS
     {{ mv.query }}

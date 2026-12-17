@@ -6,7 +6,7 @@ metadata:
   error: null
   nodeMetadataSpec: |-
     capitalized: Materialized View
-    short: MV
+    short: MVT
     plural: Materialized Views
     tagColor: '#7B3FB0'
 
@@ -25,7 +25,8 @@ metadata:
                 • One materialized view: the query runs on every insert into its source and its rows are written TO this node's table.
                 • Repeat the annotation for several sources (fan-in): one materialized view per @mv.
                 • The query's column aliases must match the node's columns (rows are inserted by column name).
-                • Optional name: MV_<NODE>_<NAME>. Without a name: MV_<NODE>_<n>, n = the position of the @mv.
+                • Optional name: MV_<NAME>. Without a name: MV_<NODE>_<n>, n = the position of the @mv.
+                • A materialized view that already exists with the same name fails the create.
                   Ex. @mv("SELECT `country_name` AS `country` FROM {{ ref('SRC', 'RAW_ORDERS_WEB') }}", "web")
               allowsMultiple: true
               isRequired: true
