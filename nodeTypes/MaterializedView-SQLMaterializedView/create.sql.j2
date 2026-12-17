@@ -26,7 +26,7 @@ Coalesce permits you to copy and modify this script for the purposes of using wi
     {%- for mv in mvs %}
 
     {{ stage('Create materialized view ' ~ loop.index ~ ' - ' ~ mv.label) }}
-    CREATE MATERIALIZED VIEW {{ mv.path }}
+    CREATE OR REPLACE MATERIALIZED VIEW {{ mv.path }}
     TO {{ nsNodeVariables.desObjectNameFullPath }}
     AS
     {{ mv.query }}
@@ -80,7 +80,7 @@ Coalesce permits you to copy and modify this script for the purposes of using wi
         {%- set orderBy = nsNodeVariables.desiredOrderBy %}
 
         {{ stage('Create target table') }}
-        CREATE TABLE IF NOT EXISTS {{ nsNodeVariables.desObjectNameFullPath }}
+        CREATE OR REPLACE TABLE {{ nsNodeVariables.desObjectNameFullPath }}
         (
             {%- for col in columns %}
             `{{ col.name }}` {{ ch_column_type(col) }}
@@ -102,8 +102,16 @@ Coalesce permits you to copy and modify this script for the purposes of using wi
 
     {%- else %}
 
-        {# Redeploy: the target table is kept as is; every materialized view is dropped and created again #}
-        {{ drop_mvs_sql(nsOld.items) }}
+        {# Redeploy: the target table is kept as is. Materialized views no longer in @mv are dropped;
+           every @mv is created or replaced in place #}
+        {%- set newNames = nsNew.items | map(attribute='name') | list %}
+        {%- set nsRemoved = namespace(items=[]) %}
+        {%- for mv in nsOld.items %}
+            {%- if mv.name not in newNames %}
+                {%- set nsRemoved.items = nsRemoved.items + [mv] %}
+            {%- endif %}
+        {%- endfor %}
+        {{ drop_mvs_sql(nsRemoved.items) }}
         {{ create_mvs_sql(nsNew.items) }}
 
     {%- endif %}
