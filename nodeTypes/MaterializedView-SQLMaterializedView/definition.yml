@@ -1,0 +1,128 @@
+fileVersion: 2
+id: SQLMaterializedView
+isDisabled: false
+metadata:
+  defaultStorageLocation: null
+  error: null
+  nodeMetadataSpec: |-
+    capitalized: Materialized View
+    short: MV
+    plural: Materialized Views
+    tagColor: '#7B3FB0'
+
+    deployStrategy: advanced
+
+    annotations:
+        node:
+
+        - groupName: Materialized View Options
+          description: >-
+            Each @mv creates one ClickHouse materialized view that writes TO this node's table on every insert into its source.
+          items:
+
+            - name: mv
+              description: |-
+                • One materialized view: the query runs on every insert into its source and its rows are written TO this node's table.
+                • Repeat the annotation for several sources (fan-in): one materialized view per @mv.
+                • The query's column aliases must match the node's columns (rows are inserted by column name).
+                • Optional name: MV_<NODE>_<NAME>. Without a name: MV_<NODE>_<n>, n = the position of the @mv.
+                  Ex. @mv("SELECT `country_name` AS `country` FROM {{ ref('SRC', 'RAW_ORDERS_WEB') }}", "web")
+              allowsMultiple: true
+              isRequired: true
+              parameters:
+                - name: query
+                  type: sql
+                  isRequired: true
+                - name: name
+                  type: string
+                  isRequired: false
+                  example: web
+
+        - groupName: Target Table Options
+          description: >-
+            How the target table is stored. Used only when the target table is created.
+          items:
+
+            - name: engine
+              description: |-
+                • The target table's ENGINE, written without arguments.
+                • Write the ClickHouse engine name exactly, e.g. SummingMergeTree (case-sensitive). The value is trimmed and passed as written; ClickHouse rejects an unknown engine at Create target table.
+                • Use SummingMergeTree or AggregatingMergeTree when the @mv queries aggregate (GROUP BY): rows for the same ORDER BY key are combined at background merges, so read the table with sum() / GROUP BY.
+                • Default: MergeTree.
+              isRequired: false
+              parameters:
+                - name: engine
+                  type: string
+                  isRequired: true
+                  default: MergeTree
+                  example: SummingMergeTree
+
+            - name: orderBy
+              description: |-
+                • The target table's ORDER BY key. Each argument is one term, written as it should appear in the SQL.
+                  Ex. orderBy("`country`")
+                • Without orderBy the table uses ORDER BY tuple().
+              isRequired: false
+              parameters:
+                - name: term
+                  type: string
+                  isRequired: true
+                  example: <col_name>
+
+        - groupName: Run Options
+          description: >-
+            Run never inserts or loads data: the materialized views load the table on every insert. Run executes only these.
+          items:
+
+            - name: preSQL
+              description: |-
+                • SQL statement run by Run, before the tests.
+                • Repeat the annotation to run several statements in order.
+              allowsMultiple: true
+              parameters:
+                - name: querySQL
+                  type: string
+                  isRequired: true
+                  example: 'SELECT 1'
+
+            - name: postSQL
+              description: |-
+                • SQL statement run by Run, after the tests.
+                • Repeat the annotation to run several statements in order.
+              allowsMultiple: true
+              parameters:
+                - name: querySQL
+                  type: string
+                  isRequired: true
+                  example: 'SELECT 1'
+
+            - name: tests
+              description: |-
+                • Node-level test: fails when the query returns any rows.
+              allowsMultiple: true
+              parameters:
+                - name: querySQL
+                  type: string
+                  isRequired: true
+                  example: 'SELECT 1'
+
+    sqlInitializationTemplate: |-
+          {%- macro ref_raw(location_name, node_name) -%}
+            {% raw %}{{ ref('{% endraw %}{{ location_name }}{% raw %}', '{% endraw %}{{ node_name }}{% raw %}') }}{% endraw %}
+          {%- endmacro -%}
+          {%- for src in sources[0].dependencies %}
+          {%- set ns = namespace(cols=[]) -%}
+          {%- for col in src.columns -%}
+            {%- set ns.cols = ns.cols + ['`' ~ col.name ~ '`'] -%}
+          {%- endfor %}
+          @mv("SELECT {{ ns.cols | join(', ') }} FROM {{ ref_raw(src.node.location.name, src.node.name) }}", "{{ src.node.name }}")
+          {%- endfor %}
+          {%- set dep = sources[0].dependencies[0] %}
+
+          SELECT
+          {%- for col in dep.columns %}
+              `{{ col.name }}` AS `{{ col.name }}` @id("<ID>"){% if not loop.last %},{% endif %}
+          {%- endfor %}
+          FROM {{ ref_raw(dep.node.location.name, dep.node.name) }}
+name: Materialized View
+type: NodeType
