@@ -17,17 +17,22 @@ metadata:
 
         - groupName: Materialized View Options
           description: >-
-            Each @mv creates one ClickHouse materialized view that writes TO this node's table on every insert into its source.
+            Each @mv creates one ClickHouse materialized view that writes TO this node's table: on every insert into its source (incremental) or on a schedule (refreshable).
           items:
 
             - name: mv
               description: |-
-                • One materialized view: the query runs on every insert into its source and its rows are written TO this node's table.
-                • Repeat the annotation for several sources (fan-in): one materialized view per @mv.
+                • One materialized view writing TO this node's table. Repeat the annotation for several sources (fan-in).
                 • The query's column aliases must match the node's columns (rows are inserted by column name).
-                • Optional name: MV_<NAME>. Without a name: MV_<NODE>_<n>, n = the position of the @mv.
+                • name (required): the materialized view is created as MV_<NODE>_<NAME>. Names must be unique within the node.
+                • refresh (optional): empty = incremental (runs on every insert into its source).
+                  Set = refreshable: the text after REFRESH, e.g. "EVERY 1 HOUR" or "AFTER 30 MINUTE".
+                • append (optional, refreshable only, default true): true = each refresh adds its rows (APPEND);
+                  false = each refresh replaces the whole table. With other @mv on the node, false also replaces their rows (a warning is shown).
                 • A materialized view that already exists with the same name is replaced.
                   Ex. @mv("SELECT <columns> FROM {{ ref('<location>', '<source>') }}", "<mv_name>")
+                  Ex. @mv("SELECT <columns> FROM {{ ref('<location>', '<source>') }}", "<mv_name>", "EVERY 1 HOUR")
+                  Ex. @mv("SELECT <columns> FROM {{ ref('<location>', '<source>') }}", "<mv_name>", "EVERY 1 HOUR", false)
               allowsMultiple: true
               isRequired: true
               parameters:
@@ -36,8 +41,16 @@ metadata:
                   isRequired: true
                 - name: name
                   type: string
-                  isRequired: false
+                  isRequired: true
                   example: <mv_name>
+                - name: refresh
+                  type: string
+                  isRequired: false
+                  example: EVERY 1 HOUR
+                - name: append
+                  type: boolean
+                  isRequired: false
+                  default: true
 
         - groupName: Target Table Options
           description: >-

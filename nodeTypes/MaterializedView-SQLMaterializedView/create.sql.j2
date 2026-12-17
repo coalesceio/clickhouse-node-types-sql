@@ -9,24 +9,41 @@ Coalesce permits you to copy and modify this script for the purposes of using wi
 {#---------------------------------------------------------------------------------------------#}
 
 {#- MV list into nsOut.items: one entry per @mv.
-    Name: MV_<NAME> (as given) or MV_<NODE>_<n>, n = position of the @mv #}
+    Name: MV_<NODE>_<NAME> ('' when the @mv has no name). refresh empty = incremental;
+    append defaults to true for a refreshable MV; APPEND written at the end of refresh counts as append = true #}
 {%- macro mv_list(nodeObj, mvConfig, nsOut) -%}
     {%- for mv in mvConfig | default([], true) -%}
-        {%- set given = (mv.parameters[1] | default('', true) | string | trim) if mv.parameters | length > 1 else '' -%}
-        {%- set label = given if given else loop.index | string -%}
-        {%- set mvName = ('MV_' ~ given) if given else ('MV_' ~ nodeObj.name ~ '_' ~ loop.index) -%}
+        {%- set p = mv.parameters -%}
+        {%- set given = (p[1] | default('', true) | string | trim) if p | length > 1 else '' -%}
+        {%- set nsMv = namespace(refresh=((p[2] | default('', true) | string | trim) if p | length > 2 else ''),
+                                 append=true) -%}
+        {%- if p | length > 3 and p[3] is not none and (p[3] | string | trim | lower) in ['false', '0'] -%}
+            {%- set nsMv.append = false -%}
+        {%- endif -%}
+        {%- set refreshUpper = nsMv.refresh | upper -%}
+        {%- if refreshUpper == 'APPEND' or refreshUpper.endswith(' APPEND') -%}
+            {%- set nsMv.refresh = nsMv.refresh[:-6] | trim -%}
+            {%- set nsMv.append = true -%}
+        {%- endif -%}
+        {%- set mvName = ('MV_' ~ nodeObj.name ~ '_' ~ given) if given else '' -%}
         {%- set nsOut.items = nsOut.items + [{'name': mvName,
-                                              'label': label,
-                                              'path': ref_no_link(nodeObj.location.name, mvName),
-                                              'query': mv.parameters[0]}] -%}
+                                              'label': given,
+                                              'position': loop.index,
+                                              'path': ref_no_link(nodeObj.location.name, mvName) if given else '',
+                                              'refresh': nsMv.refresh,
+                                              'append': nsMv.append,
+                                              'query': p[0]}] -%}
     {%- endfor -%}
 {%- endmacro -%}
 
 {%- macro create_mvs_sql(mvs) -%}
     {%- for mv in mvs %}
 
-    {{ stage('Create materialized view ' ~ loop.index ~ ' - ' ~ mv.label) }}
+    {{ stage('Create materialized view ' ~ loop.index ~ ' - ' ~ mv.label ~ (' (refreshable)' if mv.refresh else '')) }}
     CREATE OR REPLACE MATERIALIZED VIEW {{ mv.path }}
+    {%- if mv.refresh %}
+    REFRESH {{ mv.refresh }}{% if mv.append %} APPEND{% endif %}
+    {%- endif %}
     TO {{ nsNodeVariables.desObjectNameFullPath }}
     AS
     {{ mv.query }}
@@ -34,7 +51,7 @@ Coalesce permits you to copy and modify this script for the purposes of using wi
 {%- endmacro -%}
 
 {%- macro drop_mvs_sql(mvs) -%}
-    {%- for mv in mvs %}
+    {%- for mv in mvs if mv.path %}
 
     {{ stage('Drop materialized view ' ~ loop.index ~ ' - ' ~ mv.label) }}
     DROP VIEW IF EXISTS {{ mv.path }}
@@ -59,8 +76,26 @@ Coalesce permits you to copy and modify this script for the purposes of using wi
         {{ fail_sql(true, 'No Materialized View Defined') }}
     {%- endif %}
 
+    {# Validate: every @mv has a name #}
+    {%- set unnamed = nsNew.items | selectattr('label', 'equalto', '') | map(attribute='position') | list %}
+    {%- if unnamed %}
+        {{ test_stage('Materialized View Name Missing', false) }}
+        -- @mv number {{ unnamed | join(', ') }} on {{ node.name }} has no name: add one as the 2nd parameter, @mv("<query>", "<mv_name>").
+        {{ fail_sql(true, 'Materialized View Name Missing') }}
+    {%- endif %}
+
+    {# Warn (non-failing): a full-refresh MV (append false) replaces the rows of the other @mv on the node #}
+    {%- if nsNew.items | length > 1 %}
+        {%- for mv in nsNew.items if mv.refresh and not mv.append %}
+            {{ test_stage('Warning: Full refresh replaces other materialized views rows (' ~ mv.label ~ ')', true) }}
+            -- @mv {{ mv.label }} has append false: every refresh ({{ mv.refresh }}) replaces the whole of {{ node.name }}, including rows written by the other @mv.
+            -- To keep them, remove false (append defaults to true).
+            {{ fail_sql(false) }}
+        {%- endfor %}
+    {%- endif %}
+
     {# Validate: materialized view names must be unique #}
-    {%- set names = nsNew.items | map(attribute='name') | list %}
+    {%- set names = nsNew.items | map(attribute='name') | reject('equalto', '') | list %}
     {%- set nsDupes = namespace(items=[]) %}
     {%- for n in names | unique %}
         {%- if names | select('equalto', n) | list | length > 1 %}
