@@ -1,0 +1,88 @@
+fileVersion: 1
+id: 90522826-0ac4-4013-815c-2c7b26bd9d6e
+name: RAW_ORDERS_WEB
+operation:
+  database: ""
+  deployEnabled: true
+  description: ""
+  locationName: SRC
+  metadata:
+    columns:
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 30748d73-83e1-40bd-a2a8-b68b204d95ef
+          stepCounter: 90522826-0ac4-4013-815c-2c7b26bd9d6e
+        config: {}
+        dataType: UInt64
+        defaultValue: ""
+        description: ""
+        name: web_order_id
+        nativeType: UInt64
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 7d4cd872-af1f-4f67-9ac5-286be493beaf
+          stepCounter: 90522826-0ac4-4013-815c-2c7b26bd9d6e
+        config: {}
+        dataType: String
+        defaultValue: ""
+        description: ""
+        name: country_name
+        nativeType: String
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 16aaa8e9-a2fe-400e-9917-5ad08f3d85fa
+          stepCounter: 90522826-0ac4-4013-815c-2c7b26bd9d6e
+        config: {}
+        dataType: Decimal(18, 2)
+        defaultValue: ""
+        description: ""
+        name: amount_usd
+        nativeType: Decimal(18, 2)
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 19b252a7-aff5-4425-928a-e755d2ad25d5
+          stepCounter: 90522826-0ac4-4013-815c-2c7b26bd9d6e
+        config: {}
+        dataType: DateTime
+        defaultValue: ""
+        description: ""
+        name: created_at
+        nativeType: DateTime
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+  name: RAW_ORDERS_WEB
+  schema: ""
+  sqlType: Source
+  type: sourceInput
+  version: 1
+type: Node

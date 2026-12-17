@@ -1,6 +1,6 @@
 fileVersion: 1
-id: 142b8811-8006-48e9-8e11-94a8287ab056
-name: Nation_Test
+id: d14e7637-dbdc-4d9e-90e8-4495108b13e8
+name: RAW_ORDERS_APP
 operation:
   database: ""
   deployEnabled: true
@@ -13,69 +13,15 @@ operation:
           values: []
         appliedColumnTests: {}
         columnReference:
-          columnCounter: 53ee3494-90c0-4a1a-bd6a-62ac29b89804
-          stepCounter: 142b8811-8006-48e9-8e11-94a8287ab056
-        config: {}
-        dataType: UInt32
-        defaultValue: ""
-        description: ""
-        name: n_Nationkey
-        nativeType: UInt32
-        nullable: false
-        sourceColumnReferences:
-          - columnReferences: []
-            transform: ""
-        transform: ""
-      - acceptedValues:
-          strictMatch: true
-          values: []
-        appliedColumnTests: {}
-        columnReference:
-          columnCounter: 22ec8534-5f4c-4ad0-b67f-f6584e72a544
-          stepCounter: 142b8811-8006-48e9-8e11-94a8287ab056
-        config: {}
-        dataType: FixedString(25)
-        defaultValue: ""
-        description: ""
-        name: n_Name
-        nativeType: FixedString(25)
-        nullable: false
-        sourceColumnReferences:
-          - columnReferences: []
-            transform: ""
-        transform: ""
-      - acceptedValues:
-          strictMatch: true
-          values: []
-        appliedColumnTests: {}
-        columnReference:
-          columnCounter: 6b709e3d-1d6c-45e2-a1de-6c4ca7e8caef
-          stepCounter: 142b8811-8006-48e9-8e11-94a8287ab056
-        config: {}
-        dataType: UInt32
-        defaultValue: ""
-        description: ""
-        name: n_Regionkey
-        nativeType: UInt32
-        nullable: false
-        sourceColumnReferences:
-          - columnReferences: []
-            transform: ""
-        transform: ""
-      - acceptedValues:
-          strictMatch: true
-          values: []
-        appliedColumnTests: {}
-        columnReference:
-          columnCounter: 76bfcc50-9923-4afc-bef3-d4e87d0ba3b4
-          stepCounter: 142b8811-8006-48e9-8e11-94a8287ab056
+          columnCounter: 96eeffb1-bf2b-4d57-bc54-014199cd4801
+          stepCounter: d14e7637-dbdc-4d9e-90e8-4495108b13e8
         config: {}
         dataType: String
         defaultValue: ""
         description: ""
-        name: n_Comment
-        nativeType: Nullable(String)
-        nullable: true
+        name: app_txn_id
+        nativeType: String
+        nullable: false
         sourceColumnReferences:
           - columnReferences: []
             transform: ""
@@ -85,20 +31,56 @@ operation:
           values: []
         appliedColumnTests: {}
         columnReference:
-          columnCounter: 4cbd2232-7d4d-499b-b3c9-8ce770927167
-          stepCounter: 142b8811-8006-48e9-8e11-94a8287ab056
+          columnCounter: 8295a8e0-7673-4cdc-a2b1-8c675cf9972f
+          stepCounter: d14e7637-dbdc-4d9e-90e8-4495108b13e8
         config: {}
-        dataType: DateTime64(3)
+        dataType: String
         defaultValue: ""
         description: ""
-        name: last_Modified
-        nativeType: DateTime64(3)
+        name: country_code
+        nativeType: String
         nullable: false
         sourceColumnReferences:
           - columnReferences: []
             transform: ""
         transform: ""
-  name: Nation_Test
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 984b3fca-b131-458d-bfaf-486c6b6eddf6
+          stepCounter: d14e7637-dbdc-4d9e-90e8-4495108b13e8
+        config: {}
+        dataType: UInt64
+        defaultValue: ""
+        description: ""
+        name: amount_cents
+        nativeType: UInt64
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 4d24c1dc-2d27-46fe-88a8-1dd2752a4e83
+          stepCounter: d14e7637-dbdc-4d9e-90e8-4495108b13e8
+        config: {}
+        dataType: DateTime
+        defaultValue: ""
+        description: ""
+        name: event_ts
+        nativeType: DateTime
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+  name: RAW_ORDERS_APP
   schema: ""
   sqlType: Source
   type: sourceInput
