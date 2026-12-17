@@ -27,7 +27,7 @@ metadata:
                 • The query's column aliases must match the node's columns (rows are inserted by column name).
                 • Optional name: MV_<NAME>. Without a name: MV_<NODE>_<n>, n = the position of the @mv.
                 • A materialized view that already exists with the same name is replaced.
-                  Ex. @mv("SELECT `country_name` AS `country` FROM {{ ref('SRC', 'RAW_ORDERS_WEB') }}", "web")
+                  Ex. @mv("SELECT <columns> FROM {{ ref('<location>', '<source>') }}", "<mv_name>")
               allowsMultiple: true
               isRequired: true
               parameters:
@@ -37,7 +37,7 @@ metadata:
                 - name: name
                   type: string
                   isRequired: false
-                  example: web
+                  example: <mv_name>
 
         - groupName: Target Table Options
           description: >-
