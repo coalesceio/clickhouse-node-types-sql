@@ -39,7 +39,7 @@ Coalesce permits you to copy and modify this script for the purposes of using wi
 {%- macro create_mvs_sql(mvs) -%}
     {%- for mv in mvs %}
 
-    {{ stage('Create materialized view ' ~ loop.index ~ ' - ' ~ mv.label ~ (' (refreshable)' if mv.refresh else '')) }}
+    {{ stage('Create materialized view ' ~ loop.index ~ ' - ' ~ mv.label ~ (' (refreshable)' if mv.refresh else ' (incremental)')) }}
     CREATE OR REPLACE MATERIALIZED VIEW {{ mv.path }}
     {%- if mv.refresh %}
     REFRESH {{ mv.refresh }}{% if mv.append %} APPEND{% endif %}
