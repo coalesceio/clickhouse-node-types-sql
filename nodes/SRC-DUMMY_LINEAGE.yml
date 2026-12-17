@@ -1,0 +1,34 @@
+fileVersion: 1
+id: bb34ba3a-d23a-48f4-87f0-02aa7b933eef
+name: DUMMY_LINEAGE
+operation:
+  database: ""
+  deployEnabled: true
+  description: ""
+  locationName: SRC
+  metadata:
+    columns:
+      - acceptedValues:
+          strictMatch: true
+          values: []
+        appliedColumnTests: {}
+        columnReference:
+          columnCounter: 2c1b70e7-ca5c-419a-a860-ca71f5183bb1
+          stepCounter: bb34ba3a-d23a-48f4-87f0-02aa7b933eef
+        config: {}
+        dataType: String
+        defaultValue: ""
+        description: ""
+        name: country
+        nativeType: String
+        nullable: false
+        sourceColumnReferences:
+          - columnReferences: []
+            transform: ""
+        transform: ""
+  name: DUMMY_LINEAGE
+  schema: ""
+  sqlType: Source
+  type: sourceInput
+  version: 1
+type: Node
