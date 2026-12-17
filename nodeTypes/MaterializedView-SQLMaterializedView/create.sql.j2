@@ -1,0 +1,119 @@
+{#
+    Copyright (c) 2026 Coalesce. All rights reserved.
+This script and its associated documentation are confidential and proprietary to Coalesce.
+Unauthorized reproduction, distribution, or disclosure of this material is strictly prohibited.
+Coalesce permits you to copy and modify this script for the purposes of using with Coalesce but does not permit copying or modification for any other purpose.
+#}
+{# == Node Type Name           : Materialized View  == #}
+{# == Node Type Description    : Creates the target table and one materialized view per @mv, writing TO the table  == #}
+{#---------------------------------------------------------------------------------------------#}
+
+{#- MV list into nsOut.items: one entry per @mv.
+    Name: MV_<NODE>_<NAME> (NAME uppercased) or MV_<NODE>_<n>, n = position of the @mv #}
+{%- macro mv_list(nodeObj, mvConfig, nsOut) -%}
+    {%- for mv in mvConfig | default([], true) -%}
+        {%- set given = (mv.parameters[1] | default('', true) | string | trim) if mv.parameters | length > 1 else '' -%}
+        {%- set label = given if given else loop.index | string -%}
+        {%- set mvName = 'MV_' ~ nodeObj.name ~ '_' ~ (label | upper) -%}
+        {%- set nsOut.items = nsOut.items + [{'name': mvName,
+                                              'label': label,
+                                              'path': ref_no_link(nodeObj.location.name, mvName),
+                                              'query': mv.parameters[0]}] -%}
+    {%- endfor -%}
+{%- endmacro -%}
+
+{%- macro create_mvs_sql(mvs) -%}
+    {%- for mv in mvs %}
+
+    {{ stage('Create materialized view ' ~ loop.index ~ ' - ' ~ mv.label) }}
+    CREATE MATERIALIZED VIEW IF NOT EXISTS {{ mv.path }}
+    TO {{ nsNodeVariables.desObjectNameFullPath }}
+    AS
+    {{ mv.query }}
+    {%- endfor %}
+{%- endmacro -%}
+
+{%- macro drop_mvs_sql(mvs) -%}
+    {%- for mv in mvs %}
+
+    {{ stage('Drop materialized view ' ~ loop.index ~ ' - ' ~ mv.label) }}
+    DROP VIEW IF EXISTS {{ mv.path }}
+    {%- endfor %}
+{%- endmacro -%}
+
+{#- MVs of the deployed node (redeploy and delete) #}
+{%- set nsOld = namespace(items=[]) %}
+{%- if currentState is defined and currentState %}
+    {{- mv_list(currentState.node, currentState.node.config.mv | default([], true), nsOld) }}
+{%- endif %}
+
+{%- if desiredState %}
+
+    {%- set nsNew = namespace(items=[]) %}
+    {{- mv_list(node, config.mv, nsNew) }}
+
+    {# Validate: at least one @mv #}
+    {%- if nsNew.items | length == 0 %}
+        {{ test_stage('No Materialized View Defined', false) }}
+        -- {{ node.name }} has no @mv: add at least one @mv with the query of a materialized view.
+        {{ fail_sql(true, 'No Materialized View Defined') }}
+    {%- endif %}
+
+    {# Validate: materialized view names must be unique #}
+    {%- set names = nsNew.items | map(attribute='name') | list %}
+    {%- set nsDupes = namespace(items=[]) %}
+    {%- for n in names | unique %}
+        {%- if names | select('equalto', n) | list | length > 1 %}
+            {%- set nsDupes.items = nsDupes.items + [n] %}
+        {%- endif %}
+    {%- endfor %}
+    {%- if nsDupes.items %}
+        {{ test_stage('Duplicate Materialized View Names', false) }}
+        -- More than one @mv gives the name {{ nsDupes.items | join(', ') }}: give each @mv its own name.
+        {{ fail_sql(true, 'Duplicate Materialized View Names') }}
+    {%- endif %}
+
+    {%- if currentState is not defined or not currentState %}
+
+        {# Engine: trimmed and written as given (default MergeTree); ClickHouse rejects an unknown engine #}
+        {%- set engineValue = (config.engine.parameters[0] if config.engine is defined and config.engine.parameters is defined else 'MergeTree') | trim %}
+        {%- set orderBy = nsNodeVariables.desiredOrderBy %}
+
+        {{ stage('Create target table') }}
+        CREATE TABLE IF NOT EXISTS {{ nsNodeVariables.desObjectNameFullPath }}
+        (
+            {%- for col in columns %}
+            `{{ col.name }}` {{ ch_column_type(col) }}
+            {%- if col.description | trim | length > 0 %} COMMENT '{{ ch_string(col.description) }}'{% endif %}
+            {%- if not loop.last %},{% endif %}
+            {%- endfor %}
+        )
+        ENGINE = {{ engineValue }}
+        {%- if orderBy %}
+        ORDER BY ({{ orderBy | join(', ') }})
+        {%- else %}
+        ORDER BY tuple()
+        {%- endif %}
+        {%- if node.description | trim | length > 0 %}
+        COMMENT '{{ ch_string(node.description) }}'
+        {%- endif %}
+
+        {{ create_mvs_sql(nsNew.items) }}
+
+    {%- else %}
+
+        {# Redeploy: the target table is kept as is; every materialized view is dropped and created again #}
+        {{ drop_mvs_sql(nsOld.items) }}
+        {{ create_mvs_sql(nsNew.items) }}
+
+    {%- endif %}
+
+{%- else %}
+
+    {# Delete: every materialized view first, then the target table #}
+    {{ drop_mvs_sql(nsOld.items) }}
+
+    {{ stage('Drop target table') }}
+    DROP TABLE IF EXISTS {{ nsNodeVariables.curObjectNameFullPath }}
+
+{%- endif %}
