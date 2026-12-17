@@ -24,7 +24,7 @@ metadata:
             - name: materializationType
               description: |-
                 • Always 𝘃𝗶𝗲𝘄: the init template adds @materializationType("view") so Coalesce shows the node as a view.
-                • The node is created as a view whatever this says; the value is never checked or compared.
+                • Any value other than view stops the deployment (Unsupported Materialization Type). The value is never compared, so changing it does not alter the view.
               isRequired: false
               parameters:
                 - name: type

@@ -1085,7 +1085,7 @@ The View Node type has three configuration groups:
 | `@id(id)` ***(reserved)*** | Unique identifier for the node.<br/>Static and auto-generated when the node is created — not meant to be edited. |
 | `@nodeType(type)` ***(reserved)*** | Identifies the node's type.<br/>Set automatically based on the node type chosen when the node is created. |
 | `@description(text)` ***(reserved)*** | Node-level description, written as the view `COMMENT`. Changing it alters the view in place. |
-| `@materializationType("view")` ***(reserved)*** | Added by the init template so Coalesce shows the node as a view. The node is always created as a view: the value is never checked or compared, and changing it does nothing. |
+| `@materializationType("view")` ***(reserved)*** | Added by the init template so Coalesce shows the node as a view. The node is always created as a view: any value other than `view` stops the deployment with **Unsupported Materialization Type**. The value is never compared, so changing it between deploys does not alter the view. |
 | `@deployDisabled` ***(reserved)*** | Excludes this node from deployment. |
 | [`@querySettings(setting, ...)`](#querysettings) | Settings at the end of the view's SELECT (memory, threads, spill to disk), also used by the column tests. |
 | [`@final`](#final) | The view reads its sources with `FINAL` (`SETTINGS final = 1`). |
@@ -1110,7 +1110,7 @@ A view takes its settings from the node only, never from the `readWithFinal`, `j
 
 ### View Deployment
 
-Every deployment of a View node first runs the non-failing checks shared with Work, Dimension and Fact views (for example **Warning: unmatched join rows fail to read (not-Nullable columns)** and **Warning: final / join_use_nulls differ from @final / @joinUseNulls**) and stops on an invalid `readWithFinal` or `joinUseNulls` runtime parameter value — see [Warning and Info Stages](#warning-and-info-stages).
+Every deployment of a View node first runs the non-failing checks shared with Work, Dimension and Fact views (for example **Warning: unmatched join rows fail to read (not-Nullable columns)** and **Warning: final / join_use_nulls differ from @final / @joinUseNulls**) and stops on an invalid `readWithFinal` or `joinUseNulls` runtime parameter value — see [Warning and Info Stages](#warning-and-info-stages). It then stops with **Unsupported Materialization Type** (`Validation failed: Unsupported Materialization Type`) when the node's `@materializationType` is set to anything other than `view`.
 
 #### View Initial Deployment
 
@@ -1130,7 +1130,7 @@ Every deployment of a View node first runs the non-failing checks shared with Wo
 | **Set Column Comment: \<column\>** | Only a column description changed: `ALTER TABLE ... MODIFY COLUMN <column> COMMENT`, one stage per column (same as Work, Dimension and Fact views) |
 | **Metadata Update-Default** | Only tests changed (`@tests`, column tests, `@disableTests`) — nothing in ClickHouse changes |
 
-A redeploy with no change runs no stages. A change to `@materializationType` alone, on this node or in an upstream node's lineage, is not a change.
+A redeploy with no change runs no stages. A change to `@materializationType` alone, on this node (to `view`) or in an upstream node's lineage, is not a change.
 
 ClickHouse cannot change a view's query or add a column in place (`ALTER TABLE ... MODIFY QUERY` and `ADD COLUMN` fail on a view), so any change to the definition recreates it. Recreating a view is quick and keeps no data, but read the notes below.
 

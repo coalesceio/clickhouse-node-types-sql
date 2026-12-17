@@ -8,10 +8,10 @@ Coalesce permits you to copy and modify this script for the purposes of using wi
 {# == Node Type Description    : Creates a ClickHouse view from custom SQL; alters it in place where possible  == #}
 {#---------------------------------------------------------------------------------------------#}
 
-{#- This node is always a view, whatever the node's materialization type: the
-    @materializationType("view") line the init template adds only keeps Coalesce's metadata
-    in line with the real view and is never checked here. Point the shared nsNodeVariables at
-    a view so the shared validation and drop macros act on the view #}
+{#- This node is always a view. Point the shared nsNodeVariables at a view so the shared
+    validation and drop macros act on the view; the node's own @materializationType is checked
+    below and must be view (or not set). A stored type in currentState or upstream lineage is
+    never compared #}
 {%- if desiredState %}
     {%- set nsNodeVariables.desiredMatType = 'view' %}
 {%- endif %}
@@ -26,6 +26,15 @@ Coalesce permits you to copy and modify this script for the purposes of using wi
 
     {# Validate: runtime parameter values; warnings for @optimize, join_use_nulls and @querySettings on a view #}
     {{ validate_materialization_type(['view']) }}
+
+    {# Validate: the node's @materializationType must be view (or not set) #}
+    {%- set nodeMatType = get_materialization_type(node.materializationType) | trim %}
+    {%- if nodeMatType and nodeMatType != 'view' %}
+        {{ test_stage('Unsupported Materialization Type', false) }}
+        -- '{{ node.materializationType }}' is not supported on {{ node.name }}: the SQL View node is always a view.
+        -- Fix: set @materializationType("view").
+        {{ fail_sql(true, 'Unsupported Materialization Type') }}
+    {%- endif %}
 
     {%- if currentState is not defined or not currentState %}
 
