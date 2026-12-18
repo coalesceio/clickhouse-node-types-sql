@@ -3,7 +3,7 @@
 @description("Lineage test: @mv with a subquery in FROM on RAW_ORDERS_APP")
 @engine("SummingMergeTree")
 @orderBy("`country`")
-@mv("SELECT `c` AS `country`, toDecimal64(sum(`cents`) / 100, 2) AS `total_amount` FROM (SELECT multiIf(`country_code` = 'IN', 'India', `country_code` = 'US', 'USA', `country_code`) AS `c`, `amount_cents` AS `cents` FROM {{ ref('SRC', 'RAW_ORDERS_APP') }}) GROUP BY `c`", "SUBQUERY_TEST")
+@mv("SUBQUERY_TEST", "SELECT `c` AS `country`, toDecimal64(sum(`cents`) / 100, 2) AS `total_amount` FROM (SELECT multiIf(`country_code` = 'IN', 'India', `country_code` = 'US', 'USA', `country_code`) AS `c`, `amount_cents` AS `cents` FROM {{ ref('SRC', 'RAW_ORDERS_APP') }}) GROUP BY `c`")
 
 SELECT
     CAST(`country_name` AS String)              AS `country`,

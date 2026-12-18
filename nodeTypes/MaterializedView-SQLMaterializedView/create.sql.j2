@@ -14,7 +14,7 @@ Coalesce permits you to copy and modify this script for the purposes of using wi
 {%- macro mv_list(nodeObj, mvConfig, nsOut) -%}
     {%- for mv in mvConfig | default([], true) -%}
         {%- set p = mv.parameters -%}
-        {%- set given = (p[1] | default('', true) | string | trim) if p | length > 1 else '' -%}
+        {%- set given = (p[0] | default('', true) | string | trim) if p | length > 0 else '' -%}
         {%- set nsMv = namespace(refresh=((p[2] | default('', true) | string | trim) if p | length > 2 else ''),
                                  append=true) -%}
         {%- if p | length > 3 and p[3] is not none and (p[3] | string | trim | lower) in ['false', '0'] -%}
@@ -32,7 +32,7 @@ Coalesce permits you to copy and modify this script for the purposes of using wi
                                               'path': ref_no_link(nodeObj.location.name, mvName) if given else '',
                                               'refresh': nsMv.refresh,
                                               'append': nsMv.append,
-                                              'query': p[0]}] -%}
+                                              'query': (p[1] | default('', true) | string | trim) if p | length > 1 else ''}] -%}
     {%- endfor -%}
 {%- endmacro -%}
 
@@ -80,8 +80,16 @@ Coalesce permits you to copy and modify this script for the purposes of using wi
     {%- set unnamed = nsNew.items | selectattr('label', 'equalto', '') | map(attribute='position') | list %}
     {%- if unnamed %}
         {{ test_stage('Materialized View Name Missing', false) }}
-        -- @mv number {{ unnamed | join(', ') }} on {{ node.name }} has no name: add one as the 2nd parameter, @mv("<query>", "<mv_name>").
+        -- @mv number {{ unnamed | join(', ') }} on {{ node.name }} has no name: add one as the 1st parameter, @mv("<mv_name>", "<query>").
         {{ fail_sql(true, 'Materialized View Name Missing') }}
+    {%- endif %}
+
+    {# Validate: every @mv has a query #}
+    {%- set noQuery = nsNew.items | selectattr('query', 'equalto', '') | map(attribute='position') | list %}
+    {%- if noQuery %}
+        {{ test_stage('Materialized View Query Missing', false) }}
+        -- @mv number {{ noQuery | join(', ') }} on {{ node.name }} has no query: add it as the 2nd parameter, @mv("<mv_name>", "<query>").
+        {{ fail_sql(true, 'Materialized View Query Missing') }}
     {%- endif %}
 
     {# Warn (non-failing): a full-refresh MV (append false) replaces the rows of the other @mv on the node #}

@@ -3,7 +3,7 @@
 @description("Lineage test: @mv joining RAW_ORDERS_APP (left, fires the MV) to RAW_ORDERS_WEB")
 @engine("SummingMergeTree")
 @orderBy("`country`")
-@mv("SELECT multiIf(`a`.`country_code` = 'IN', 'India', `a`.`country_code` = 'US', 'USA', `a`.`country_code`) AS `country`, toDecimal64(sum(`a`.`amount_cents`) / 100, 2) AS `total_amount` FROM {{ ref('SRC', 'RAW_ORDERS_APP') }} AS `a` LEFT JOIN {{ ref('SRC', 'RAW_ORDERS_WEB') }} AS `w` ON `a`.`event_ts` = `w`.`created_at` GROUP BY `country`", "JOIN_TEST")
+@mv("JOIN_TEST", "SELECT multiIf(`a`.`country_code` = 'IN', 'India', `a`.`country_code` = 'US', 'USA', `a`.`country_code`) AS `country`, toDecimal64(sum(`a`.`amount_cents`) / 100, 2) AS `total_amount` FROM {{ ref('SRC', 'RAW_ORDERS_APP') }} AS `a` LEFT JOIN {{ ref('SRC', 'RAW_ORDERS_WEB') }} AS `w` ON `a`.`event_ts` = `w`.`created_at` GROUP BY `country`")
 
 SELECT
     CAST(`country_name` AS String)              AS `country`,

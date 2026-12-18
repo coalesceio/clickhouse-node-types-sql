@@ -24,25 +24,26 @@ metadata:
               description: |-
                 • One materialized view writing TO this node's table. Repeat the annotation for several sources (fan-in).
                 • The query's column aliases must match the node's columns (rows are inserted by column name).
-                • name (required): the materialized view is created as MV_<NODE>_<NAME>. Names must be unique within the node.
+                • name (required, 1st): the materialized view is created as MV_<NODE>_<NAME>. Names must be unique within the node.
+                • query (required, 2nd): the SELECT of the materialized view.
                 • refresh (optional): empty = incremental (runs on every insert into its source).
                   Set = refreshable: the text after REFRESH, e.g. "EVERY 1 HOUR" or "AFTER 30 MINUTE".
                 • append (optional, refreshable only, default true): true = each refresh adds its rows (APPEND);
                   false = each refresh replaces the whole table. With other @mv on the node, false also replaces their rows (a warning is shown).
                 • A materialized view that already exists with the same name is replaced.
-                  Ex. @mv("SELECT <columns> FROM {{ ref('<location>', '<source>') }}", "<mv_name>")
-                  Ex. @mv("SELECT <columns> FROM {{ ref('<location>', '<source>') }}", "<mv_name>", "EVERY 1 HOUR")
-                  Ex. @mv("SELECT <columns> FROM {{ ref('<location>', '<source>') }}", "<mv_name>", "EVERY 1 HOUR", false)
+                  Ex. @mv("<mv_name>", "SELECT <columns> FROM {{ ref('<location>', '<source>') }}")
+                  Ex. @mv("<mv_name>", "SELECT <columns> FROM {{ ref('<location>', '<source>') }}", "EVERY 1 HOUR")
+                  Ex. @mv("<mv_name>", "SELECT <columns> FROM {{ ref('<location>', '<source>') }}", "EVERY 1 HOUR", false)
               allowsMultiple: true
               isRequired: true
               parameters:
-                - name: query
-                  type: sql
-                  isRequired: true
                 - name: name
                   type: string
                   isRequired: true
                   example: <mv_name>
+                - name: query
+                  type: sql
+                  isRequired: true
                 - name: refresh
                   type: string
                   isRequired: false
@@ -129,7 +130,7 @@ metadata:
           {%- for col in src.columns -%}
             {%- set ns.cols = ns.cols + ['`' ~ col.name ~ '`'] -%}
           {%- endfor %}
-          @mv("SELECT {{ ns.cols | join(', ') }} FROM {{ ref_raw(src.node.location.name, src.node.name) }}", "{{ src.node.name }}")
+          @mv("{{ src.node.name }}", "SELECT {{ ns.cols | join(', ') }} FROM {{ ref_raw(src.node.location.name, src.node.name) }}")
           {%- endfor %}
           {%- set dep = sources[0].dependencies[0] %}
 

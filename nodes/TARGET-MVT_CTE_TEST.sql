@@ -3,7 +3,7 @@
 @description("Lineage test: @mv with a CTE on RAW_ORDERS_APP")
 @engine("SummingMergeTree")
 @orderBy("`country`")
-@mv("WITH app AS (SELECT multiIf(`country_code` = 'IN', 'India', `country_code` = 'US', 'USA', `country_code`) AS `c`, `amount_cents` FROM {{ ref('SRC', 'RAW_ORDERS_APP') }}) SELECT `c` AS `country`, toDecimal64(sum(`amount_cents`) / 100, 2) AS `total_amount` FROM app GROUP BY `c`", "CTE_TEST")
+@mv("CTE_TEST", "WITH app AS (SELECT multiIf(`country_code` = 'IN', 'India', `country_code` = 'US', 'USA', `country_code`) AS `c`, `amount_cents` FROM {{ ref('SRC', 'RAW_ORDERS_APP') }}) SELECT `c` AS `country`, toDecimal64(sum(`amount_cents`) / 100, 2) AS `total_amount` FROM app GROUP BY `c`")
 
 SELECT
     CAST(`country_name` AS String)              AS `country`,

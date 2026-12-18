@@ -1,7 +1,7 @@
 @id("8d1a02a3-ff12-47f6-a734-9354b15e693a")
 @nodeType("SQLMaterializedView")
-@mv("SELECT `app_txn_id`, `country_code`, `amount_cents`, `event_ts` FROM {{ ref('SRC', 'RAW_ORDERS_APP') }}", "RAW_ORDERS_APP")
-@mv("SELECT `web_order_id`, `country_name`, `amount_usd`, `created_at` FROM {{ ref('SRC', 'RAW_ORDERS_WEB') }}", "RAW_ORDERS_WEB")
+@mv("RAW_ORDERS_APP", "SELECT `app_txn_id`, `country_code`, `amount_cents`, `event_ts` FROM {{ ref('SRC', 'RAW_ORDERS_APP') }}")
+@mv("RAW_ORDERS_WEB", "SELECT `web_order_id`, `country_name`, `amount_usd`, `created_at` FROM {{ ref('SRC', 'RAW_ORDERS_WEB') }}")
 
 SELECT
     `app_txn_id` AS `app_txn_id` @id("ac6b97"),

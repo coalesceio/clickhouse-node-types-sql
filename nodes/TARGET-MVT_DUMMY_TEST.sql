@@ -3,7 +3,7 @@
 @description("Lineage test: DUMMY_LINEAGE is referenced only inside @mv, never in the final SELECT")
 @engine("SummingMergeTree")
 @orderBy("`country`")
-@mv("SELECT `country` AS `country`, toDecimal64(0, 2) AS `total_amount` FROM {{ ref('SRC', 'DUMMY_LINEAGE') }}", "DUMMY_TEST")
+@mv("DUMMY_TEST", "SELECT `country` AS `country`, toDecimal64(0, 2) AS `total_amount` FROM {{ ref('SRC', 'DUMMY_LINEAGE') }}")
 
 SELECT
     CAST(`country_name` AS String)              AS `country`,
