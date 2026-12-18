@@ -1,5 +1,5 @@
 fileVersion: 2
-id: SQLMaterializedView
+id: SQLMVTarget
 isDisabled: false
 metadata:
   defaultStorageLocation: null
@@ -139,5 +139,5 @@ metadata:
               `{{ col.name }}` AS `{{ col.name }}` @id("<ID>"){% if not loop.last %},{% endif %}
           {%- endfor %}
           FROM {{ ref_raw(dep.node.location.name, dep.node.name) }}
-name: Materialized View
+name: "MVs & Target"
 type: NodeType

@@ -1,5 +1,5 @@
 @id("76a0aca3-35ee-49da-b3b2-626bcac25cf5")
-@nodeType("SQLMaterializedView")
+@nodeType("SQLMVTarget")
 @description("Lineage test: @mv joining RAW_ORDERS_APP (left, fires the MV) to RAW_ORDERS_WEB")
 @engine("SummingMergeTree")
 @orderBy("`country`")

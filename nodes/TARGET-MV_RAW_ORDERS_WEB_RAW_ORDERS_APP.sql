@@ -1,5 +1,5 @@
 @id("8d1a02a3-ff12-47f6-a734-9354b15e693a")
-@nodeType("SQLMaterializedView")
+@nodeType("SQLMVTarget")
 @mv("RAW_ORDERS_APP", "SELECT `app_txn_id`, `country_code`, `amount_cents`, `event_ts` FROM {{ ref('SRC', 'RAW_ORDERS_APP') }}")
 @mv("RAW_ORDERS_WEB", "SELECT `web_order_id`, `country_name`, `amount_usd`, `created_at` FROM {{ ref('SRC', 'RAW_ORDERS_WEB') }}")
 

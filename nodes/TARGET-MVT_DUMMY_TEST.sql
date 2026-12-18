@@ -1,5 +1,5 @@
 @id("22769313-0fa1-468b-811a-4e4c8a1028a6")
-@nodeType("SQLMaterializedView")
+@nodeType("SQLMVTarget")
 @description("Lineage test: DUMMY_LINEAGE is referenced only inside @mv, never in the final SELECT")
 @engine("SummingMergeTree")
 @orderBy("`country`")

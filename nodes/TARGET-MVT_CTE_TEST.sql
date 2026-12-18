@@ -1,5 +1,5 @@
 @id("86d3d0c1-50fb-4081-b9a3-906b3acde780")
-@nodeType("SQLMaterializedView")
+@nodeType("SQLMVTarget")
 @description("Lineage test: @mv with a CTE on RAW_ORDERS_APP")
 @engine("SummingMergeTree")
 @orderBy("`country`")

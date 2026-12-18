@@ -1,5 +1,5 @@
 @id("f2c57a82-95e7-43eb-b3b5-74f92f3aef93")
-@nodeType("SQLMaterializedView")
+@nodeType("SQLMVTarget")
 @description("Fan-in: web + app orders into sales by country")
 @engine("SummingMergeTree")
 @orderBy("`country`")

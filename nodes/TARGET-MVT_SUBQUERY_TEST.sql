@@ -1,5 +1,5 @@
 @id("c07970dd-396c-423b-9a5c-e77d20872c37")
-@nodeType("SQLMaterializedView")
+@nodeType("SQLMVTarget")
 @description("Lineage test: @mv with a subquery in FROM on RAW_ORDERS_APP")
 @engine("SummingMergeTree")
 @orderBy("`country`")
