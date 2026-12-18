@@ -191,7 +191,10 @@ Coalesce permits you to copy and modify this script for the purposes of using wi
 
         {{ stage('Check new materialized view names') }}
         -- Fails when an object named like a new @mv already exists: rename the @mv, or drop the existing object.
-        SELECT throwIf(count() > 0, concat('Validation failed: Materialized View Already Exists (', arrayStringConcat(groupArray(name), ', '), ')'))
+        SELECT
+            {%- for mv in newMvs %}
+            throwIf(countIf(name = '{{ ch_string(mv.name) }}') > 0, 'Validation failed: Materialized View Already Exists ({{ ch_string(mv.database) }}.{{ ch_string(mv.name) }})'){% if not loop.last %},{% endif %}
+            {%- endfor %}
         FROM system.tables
         WHERE (database, name) IN (
             {%- for mv in newMvs %}('{{ ch_string(mv.database) }}', '{{ ch_string(mv.name) }}'){% if not loop.last %}, {% endif %}{% endfor -%}
