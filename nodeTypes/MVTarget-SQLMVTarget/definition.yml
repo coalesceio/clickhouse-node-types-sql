@@ -24,13 +24,18 @@ metadata:
               description: |-
                 • One materialized view writing TO this node's table. Repeat the annotation for several sources (fan-in).
                 • The query's column aliases must match the node's columns (rows are inserted by column name).
-                • name (required, 1st): the materialized view is created as MV_<NODE>_<NAME>. Names must be unique within the node.
+                • name (required, 1st): the materialized view is created as MV_<NAME>, in the database of this node's table.
+                  Names must be unique within the node and within that database: a new name that is already taken fails the deploy
+                  (an MV this node already deployed is replaced).
                 • query (required, 2nd): the SELECT of the materialized view.
                 • refresh (optional): empty = incremental (runs on every insert into its source).
                   Set = refreshable: the text after REFRESH, e.g. "EVERY 1 HOUR" or "AFTER 30 MINUTE".
                 • append (optional, refreshable only, default true): true = each refresh adds its rows (APPEND);
                   false = each refresh replaces the whole table. With other @mv on the node, false also replaces their rows (a warning is shown).
-                • A materialized view that already exists with the same name is replaced.
+                • ⚠️ A refreshable MV runs its whole query on every refresh. With append true the result is added again each time,
+                  so a query over the whole source duplicates rows. Ignore this if the query already contains conditions that limit it
+                  to new rows (e.g. WHERE <ts> >= now() - INTERVAL 1 HOUR, matching the refresh period).
+                • Leave the @isSystemCreateDate and @isMVSource columns out of the query: they are filled when the MV writes.
                   Ex. @mv("<mv_name>", "SELECT <columns> FROM {{ ref('<location>', '<source>') }}")
                   Ex. @mv("<mv_name>", "SELECT <columns> FROM {{ ref('<location>', '<source>') }}", "EVERY 1 HOUR")
                   Ex. @mv("<mv_name>", "SELECT <columns> FROM {{ ref('<location>', '<source>') }}", "EVERY 1 HOUR", false)
@@ -55,7 +60,7 @@ metadata:
 
         - groupName: Target Table Options
           description: >-
-            How the target table is stored. Used only when the target table is created.
+            How the target table is stored. On redeploy, changes are altered in place on the table (its rows are kept); a change ClickHouse cannot ALTER fails the deploy.
           items:
 
             - name: engine
@@ -64,6 +69,7 @@ metadata:
                 • Write the ClickHouse engine name exactly, e.g. SummingMergeTree (case-sensitive). The value is trimmed and passed as written; ClickHouse rejects an unknown engine at Create target table.
                 • Use SummingMergeTree or AggregatingMergeTree when the @mv queries aggregate (GROUP BY): rows for the same ORDER BY key are combined at background merges, so read the table with sum() / GROUP BY.
                 • Default: MergeTree.
+                • ⚠️ Changing engine on redeploy fails the deploy: ClickHouse cannot ALTER a table's ENGINE.
               isRequired: false
               parameters:
                 - name: engine
@@ -72,17 +78,60 @@ metadata:
                   default: MergeTree
                   example: SummingMergeTree
 
+            - name: partitionBy
+              description: |-
+                • The target table's PARTITION BY key. Each argument is one term — a column or an expression, written as it should appear in the SQL; several terms are partitioned together.
+                  Ex. partitionBy("toYYYYMM(`order_date`)")
+                • Keep it coarse (e.g. one partition per month): too many partitions slow inserts down and eventually make them fail.
+                • Without partitionBy the table is not partitioned.
+                • ⚠️ Changing partitionBy (or renaming / retyping a column used in it) on redeploy fails the deploy.
+              isRequired: false
+              parameters:
+                - name: term
+                  type: string
+                  isRequired: true
+                  example: toYYYYMM(<col_name>)
+
             - name: orderBy
               description: |-
-                • The target table's ORDER BY key. Each argument is one term, written as it should appear in the SQL.
+                • The target table's ORDER BY (sort) key. Each argument is one term, written as it should appear in the SQL.
                   Ex. orderBy("`country`")
-                • Without orderBy the table uses ORDER BY tuple().
+                • Without orderBy (and primaryKey) the table uses ORDER BY tuple().
+                • For SummingMergeTree / AggregatingMergeTree, rows with the same ORDER BY key are combined.
+                • ⚠️ On redeploy, removing trailing terms or adding new columns (without a default) is altered in place when primaryKey is set; any other orderBy change (or renaming / retyping a column used in it) fails the deploy.
               isRequired: false
               parameters:
                 - name: term
                   type: string
                   isRequired: true
                   example: <col_name>
+
+            - name: primaryKey
+              description: |-
+                • The target table's PRIMARY KEY. Each argument is one term, as in orderBy.
+                • ClickHouse requires the primary key to be the leading terms of ORDER BY, in the same order.
+                • Without orderBy, the primary key is also the sort key. When it is the same as orderBy, it is not written separately.
+                • ⚠️ Changing primaryKey (or renaming / retyping a column used in it) on redeploy fails the deploy.
+              isRequired: false
+              parameters:
+                - name: term
+                  type: string
+                  isRequired: true
+                  example: <col_name>
+
+            - name: settings
+              description: |-
+                • The target table's MergeTree SETTINGS. Each argument is one setting, written as name = value.
+                  Ex. settings("index_granularity = 8192")
+                  Ex. settings("index_granularity = 8192", "min_bytes_for_wide_part = 0")
+                • allow_nullable_key = 1 is added automatically when the table has an orderBy, primaryKey or partitionBy, so nullable columns can be key terms — set it here to override it.
+                • On redeploy, changes are applied in place with MODIFY SETTING / RESET SETTING.
+              isRequired: false
+              parameters:
+                - name: setting
+                  type: string
+                  isRequired: true
+                  example: index_granularity = 8192
 
         - groupName: Run Options
           description: >-
@@ -121,6 +170,38 @@ metadata:
                   isRequired: true
                   example: 'SELECT 1'
 
+        column:
+
+        - groupName: System Columns
+          description: >-
+            Columns the materialized views fill in when they write. Leave them out of every @mv query.
+          items:
+
+            - name: isSystemCreateDate
+              description: |-
+                ⚙ This is a system column.
+                • The time the row was written: now64(6), one value per run of the MV query
+                  (an incremental MV: each insert block; a refreshable MV: each refresh).
+                • The expression in the SELECT is only used to derive the column's datatype.
+                • ⚠️ With SummingMergeTree / AggregatingMergeTree / ReplacingMergeTree, leave it out of orderBy to let rows combine (totals),
+                  or put it in orderBy to keep each insert / refresh apart (history).
+                • Remove the column to write nothing.
+
+                Expected expression:
+                now64(6) AS `SYSTEM_CREATE_DATE` @isSystemCreateDate
+              isRequired: false
+
+            - name: isMVSource
+              description: |-
+                ⚙ This is a system column.
+                • The name of the materialized view that wrote the row, e.g. MV_WEB. Useful when several @mv write the table.
+                • The expression in the SELECT is only used to derive the column's datatype.
+                • Remove the column to write nothing.
+
+                Expected expression:
+                CAST('' AS String) AS `MV_SOURCE` @isMVSource
+              isRequired: false
+
     sqlInitializationTemplate: |-
           {%- macro ref_raw(location_name, node_name) -%}
             {% raw %}{{ ref('{% endraw %}{{ location_name }}{% raw %}', '{% endraw %}{{ node_name }}{% raw %}') }}{% endraw %}
@@ -136,8 +217,12 @@ metadata:
 
           SELECT
           {%- for col in dep.columns %}
-              `{{ col.name }}` AS `{{ col.name }}` @id("<ID>"){% if not loop.last %},{% endif %}
+              `{{ col.name }}` AS `{{ col.name }}` @id("<ID>"),
           {%- endfor %}
+              now64(6) AS `SYSTEM_CREATE_DATE` @id("<ID>") @isSystemCreateDate
+          {%- if sources[0].dependencies | length > 1 %},
+              CAST('' AS String) AS `MV_SOURCE` @id("<ID>") @isMVSource
+          {%- endif %}
           FROM {{ ref_raw(dep.node.location.name, dep.node.name) }}
 name: "MVs & Target"
 type: NodeType
